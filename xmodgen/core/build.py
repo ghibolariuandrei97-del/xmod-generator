@@ -222,6 +222,55 @@ def _build_model(mdl, out_dir, cfg, report, check_only, install, preview, log, s
             log("  installed to %s" % dst)
 
 
+def _builtin_bsp(md, maps_dir, name, cfg, report, profile, install, gen, wad_paths, d, log):
+    from ..bsp.xbsp import compile_bsp, CompileError
+    from ..bsp.bspfile import load_bsp, BSPError
+    from ..img.wad import WadFile
+    log("  compiling with the built-in compiler (xbsp), profile '%s'" % profile)
+    textures = {}
+    for p in reversed(wad_paths):
+        try:
+            wf = WadFile(p)
+        except Exception:
+            continue
+        for tn in wf.names():
+            w, h = wf.size_of(tn)
+            textures[tn.upper()] = (w, h, None)
+    for t in gen:
+        textures[t.name.upper()] = (t.width, t.height, t)
+    wad_names = [os.path.basename(p) for p in wad_paths if os.path.abspath(p) != os.path.abspath(os.path.join(maps_dir, name + ".wad"))]
+    bsp_path = os.path.join(maps_dir, name + ".bsp")
+    try:
+        compile_bsp(md, bsp_path, textures, wad_names, log, shadows=(profile not in ("fast", "nolight")))
+    except CompileError as e:
+        report.diag.error("map '%s': %s" % (md.name, e))
+        log("  compile FAILED: %s" % e)
+        return
+    try:
+        bsp = load_bsp(bsp_path)
+        bd = bsp.validate()
+        bd.items = [it for it in bd.items if "no VIS data" not in it[1]]
+        log("  " + bsp.summary().replace("\n", "\n  "))
+        _print_diag(bd, log)
+        report.diag.extend(bd)
+        if bd.errors:
+            return
+    except BSPError as e:
+        report.diag.error("compiled BSP is invalid: %s" % e)
+        return
+    report.outputs.append(("bsp", bsp_path))
+    log("  wrote %s" % os.path.relpath(bsp_path))
+    if install:
+        cs = cfg.cstrike_dir
+        if not cs or not os.path.isdir(cs):
+            log("  install skipped: Counter-Strike folder not found (set [paths] cstrike in xmodgen.cfg)")
+        else:
+            dst = os.path.join(cs, "maps", os.path.basename(bsp_path))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(bsp_path, dst)
+            log("  installed to %s" % dst)
+
+
 def find_wad(name, cfg, script_dir):
     if os.path.isabs(name) and os.path.isfile(name):
         return name
@@ -252,7 +301,14 @@ def auto_textures(used, wad_index, defined):
     out = {}
     have = set(k.upper() for k in defined) | set(wad_index or {})
     for name in sorted(used):
-        if name in have or name not in TOOL_TEXTURES:
+        if name in have:
+            continue
+        if name.startswith("!"):
+            img = Image(64, 64, (30, 90, 140, 255))
+            T.clouds(img, (25, 80, 130, 255), (60, 130, 180, 255), 4)
+            out[name] = img
+            continue
+        if name not in TOOL_TEXTURES:
             continue
         kind, c1, c2 = TOOL_TEXTURES[name]
         img = Image(64, 64, c1 + (255,))
@@ -339,9 +395,12 @@ def _build_map(md, out_dir, cfg, report, profile, compile_bsp, check_only, insta
         log("  preview %s" % os.path.relpath(pp))
     if not compile_bsp:
         return
-    if not cfg.tools_dir:
-        log("  BSP step skipped: set [paths] tools in xmodgen.cfg to your VHLT folder (hlcsg/hlbsp/hlvis/hlrad)")
-        log("  (you can also open the .map in J.A.C.K. / Hammer and compile from there)")
+    choice = cfg.get("build", "compiler", "auto").lower()
+    use_builtin = choice == "builtin" or (choice != "vhlt" and not cfg.tool("hlcsg"))
+    if choice == "vhlt" and not cfg.tool("hlcsg"):
+        log("  [build] compiler = vhlt but hlcsg was not found - using the built-in compiler")
+    if use_builtin:
+        _builtin_bsp(md, maps_dir, name, cfg, report, profile, install, gen, wad_paths, d, log)
         return
     from ..bsp.compiler import run_compilers, hint
     from ..bsp.bspfile import load_bsp, BSPError

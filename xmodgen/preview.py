@@ -19,9 +19,10 @@ SKY_COLOR = (110, 160, 220)
 
 
 class Tri:
-    __slots__ = ("p", "n", "uv", "tex", "color")
+    __slots__ = ("p", "n", "uv", "tex", "color", "lit")
 
-    def __init__(self, p, n=None, uv=None, tex=None, color=(180, 180, 180)):
+    def __init__(self, p, n=None, uv=None, tex=None, color=(180, 180, 180), lit=False):
+        self.lit = lit
         self.p = p
         self.n = n
         self.uv = uv
@@ -76,7 +77,7 @@ def render(tris, width=480, height=480, view="iso", background=(38, 40, 46), lig
         if area > 0:
             continue
         n = t.n or v_norm(v_cross(v_sub(t.p[1], t.p[0]), v_sub(t.p[2], t.p[0])))
-        shade = 0.35 + 0.65 * max(0.0, v_dot(n, L))
+        shade = 1.0 if t.lit else 0.35 + 0.65 * max(0.0, v_dot(n, L))
         bx0 = max(0, int(min(x0, x1, x2)))
         bx1 = min(width - 1, int(max(x0, x1, x2)) + 1)
         by0 = max(0, int(min(y0, y1, y2)))
@@ -202,17 +203,20 @@ def map_tris_from_bsp(bsp, tex_images=None):
             except Exception:
                 pass
     out = []
-    for pts, tname, n in bsp.face_polygons(0):
+    for pts, tname, n, light in bsp.face_polygons(0, with_light=True):
         if tname.upper() in ("AAATRIGGER", "CLIP", "ORIGIN", "NULL", "SKIP", "HINT"):
             continue
         img = tex_images.get(tname.upper())
         color = img.average_color() if img else _name_color(tname)
+        if light is not None:
+            # show the compiled lightmap: GoldSrc treats 128 as 'normal' brightness
+            color = tuple(min(255, int(color[k] * light[k] / 110.0)) for k in range(3))
         if tname.upper().startswith("SKY"):
             color = SKY_COLOR
         # BSP faces are wound clockwise from the front - reverse for our CCW convention
         rp = list(reversed(pts))
         for a, b, c in _poly_tris(rp):
-            out.append(Tri([a, b, c], n, None, None, color))
+            out.append(Tri([a, b, c], n, None, None, color, lit=light is not None))
     return out
 
 

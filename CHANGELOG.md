@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 - 2026-12-05
+
+- **Built-in BSP compiler (xbsp)** - maps compile to .bsp with no other tools:
+  CSG, brush-BSP with face-aware splitting, hidden face removal, lightmap-safe face subdivision,
+  clip hulls for standing/crouching players, brush entities + ORIGIN brushes, water, sky,
+  embedded textures, lighting (point lights, spotlights, sun, ambient) with ray-traced shadows.
+- Engine-accurate BSP checks: lightmap extents ("Bad surface extents"), lightmap lump bounds,
+  GoldSrc lightmap budget, Valve limits (leafs 8192, texinfo 8192, models 400).
+- BSP previews show the compiled lighting.
+- `START.bat` menu, automatic Counter-Strike folder detection, `tools/` folder auto-detection.
+- Fixed: `sides: 8` on cylinders was also used as a texture name.
+- New example: `examples/maps/de_ninja_village.xgs` (huge 6000x6000 village valley).
+
 ## 1.0.0 - 2026-12-05
 
 First release.

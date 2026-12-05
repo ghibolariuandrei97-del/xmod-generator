@@ -1,12 +1,9 @@
-Put the VHLT map compiler files in THIS folder:
+OPTIONAL - you do NOT need anything here.
 
-    hlcsg.exe   hlbsp.exe   hlvis.exe   hlrad.exe
+xmod Generator 1.1 has its own built-in map compiler, so .bsp files are made
+without any other program.
 
-(a sub-folder is fine too, e.g. tools\vhlt\hlcsg.exe)
-
-xmod Generator finds them automatically - you do not have to edit anything.
-Without them you can still make models, and maps are saved as .map files
-(you can open those in J.A.C.K. / Hammer).
-
-Where to get VHLT: search "VHLT v34 download" or ask on gamebanana / twhl.info
-(the files are called "VHLT", by vluzacn). Use the 32-bit (x86) .exe files.
+Only if you prefer the classic VHLT compilers (better lighting quality and VIS
+for very big maps), put hlcsg.exe hlbsp.exe hlvis.exe hlrad.exe in this folder.
+xmod Generator then uses them automatically ([build] compiler = auto in xmodgen.cfg;
+set compiler = builtin to always use the built-in one).

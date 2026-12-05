@@ -4,7 +4,7 @@ cd /d "%~dp0"
 :menu
 cls
 echo ================================================
-echo              xmod Generator 1.0
+echo              xmod Generator 1.1
 echo ================================================
 echo.
 echo   1 - Make a NEW MAP
@@ -65,7 +65,8 @@ if "%name%"=="" goto menu
 call xmodgen.bat build "my_scripts\%name%.xgs" -p fast --install --preview
 echo.
 echo Results are in: my_scripts\build
-echo (maps are also copied into your cstrike\maps folder if it was found)
+echo The .bsp map is also copied into your cstrike\maps folder if it was found.
+echo In Counter-Strike open the console and type:  map %name%
 pause
 goto menu
 

@@ -136,8 +136,8 @@ def face_texture(c, normal, tag):
     kw = c.kwargs
     c.used.update(("tex", "top", "bottom", "sides", "north", "south", "east", "west"))
     n = normal
-    if tag in kw and tag not in ("top", "bottom") and kw[tag] is not None:
-        return str(kw[tag])
+    if tag in kw and tag not in ("top", "bottom") and isinstance(kw[tag], str):
+        return kw[tag]
     if n[2] > 0.7:
         cands = ["top"]
     elif n[2] < -0.7:
@@ -148,8 +148,8 @@ def face_texture(c, normal, tag):
     if tag and tag not in cands:
         cands.insert(0, tag)
     for k in cands:
-        if k in kw and kw[k] is not None:
-            return str(kw[k])
+        if k in kw and isinstance(kw[k], str):          # 'sides: 8' on cylinders is a count, not a texture
+            return kw[k]
     if kw.get("tex") is not None:
         return str(kw["tex"])
     return str(s.attr("tex", "XG_DEFAULT"))
@@ -635,7 +635,7 @@ def b_cylinder(c):
     base = _v3(c, 0, "base")
     r = c.arg(1, "radius", kind="num")
     h = c.arg(2, "height", kind="num")
-    sides = int(c.opt("sides", c.opt("segments", 12)))
+    sides = _count(c, 12)
     r2 = c.opt("radius2")
     if sides > 64:
         raise c.error("too many sides (max 64 per brush)")
@@ -645,6 +645,14 @@ def b_cylinder(c):
     top = ngon(base, float(r2) if r2 is not None else r, sides, base[2] + h)
     polys, tags = prism_polys(bot, top)
     with_axis(c, polys, tags, base)
+
+
+def _count(c, default):
+    """sides: can be a number (how many sides) or a string (texture for the sides)."""
+    v = c.opt("sides")
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return int(v)
+    return int(c.opt("segments", default))
 
 
 def with_axis(c, polys, tags, base):
@@ -672,7 +680,7 @@ def b_cone(c):
     base = _v3(c, 0, "base")
     r = c.arg(1, "radius", kind="num")
     h = c.arg(2, "height", kind="num")
-    sides = int(c.opt("sides", c.opt("segments", 12)))
+    sides = _count(c, 12)
     bot = ngon(base, r, sides, base[2])
     apex = [base[0], base[1], base[2] + h]
     polys = [list(reversed(bot))]

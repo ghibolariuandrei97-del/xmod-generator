@@ -26,6 +26,8 @@ valve =
 wad_dirs =
 
 [build]
+; map compiler: auto (VHLT if its .exe files are found, otherwise the built-in one) | builtin | vhlt
+compiler = auto
 ; fast | normal | final
 profile = normal
 ; copy compiled .bsp/.mdl into the cstrike folder after building (true/false)

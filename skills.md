@@ -3,7 +3,7 @@
 > Give this file to an AI (ChatGPT, Claude, ...) together with your request.
 > It contains everything needed to write correct **xmod Generator** scripts (`.xgs`) that
 > build Counter-Strike 1.6 / GoldSrc **models (.mdl)** and **maps (.bsp)**.
-> Version 1.0.0. Repository: https://github.com/ghibolariuandrei97-del/xmod-generator
+> Version 1.1.0. Repository: https://github.com/ghibolariuandrei97-del/xmod-generator
 
 ---
 
@@ -306,8 +306,11 @@ Vectors become `"x y z"`, numbers become text.
 - Brush entities need brushes. Texture names must exist in the WADs or be generated.
 - Special textures: SKY, AAATRIGGER, CLIP, NULL, ORIGIN, HINT, SKIP, `!water`, `{transparent` (placeholders are generated if missing).
 
-### 6.5 Compile profiles
-fast (hlvis -fast, hlrad -fast -bounce 1), normal (hlrad -bounce 4 -extra), final (hlvis -full, hlrad -bounce 8 -extra -smooth 60), nolight (no hlrad).
+### 6.5 Compiling
+The built-in compiler makes the .bsp (no tools needed): profile fast = no shadows, normal/final = shadows.
+GoldSrc lightmap budget ~1M pixels: on huge floors/walls/terrain add `texscale: 2` (or 4) - required for
+maps bigger than ~4000x4000. No VIS (keep maps reasonable). If VHLT .exe files are in `tools/`, they are used
+instead (profiles fast/normal/final/nolight map to hlvis/hlrad options).
 
 ---
 

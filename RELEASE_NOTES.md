@@ -1,3 +1,9 @@
+# xmod Generator 1.1.0
+
+**New in 1.1: built-in .bsp compiler - nothing else to install.** Download, extract, double-click `START.bat`.
+
+---
+
 # xmod Generator 1.0.0
 
 **Build Counter-Strike 1.6 / GoldSrc models (`.mdl`) and maps (`.bsp`) using only scripts.**

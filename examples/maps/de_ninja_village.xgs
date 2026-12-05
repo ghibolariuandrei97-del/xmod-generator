@@ -1,0 +1,166 @@
+// de_ninja_village.xgs - a huge hidden ninja village in a forest valley
+// Build: START.bat -> 3, or:  xmodgen build de_ninja_village.xgs -p fast --install --preview
+// Play:  map de_ninja_village
+import "textures"
+import "prefabs"
+
+seed(1987)                                  // same forest every build
+
+const S = 3000                              // half size of the world (6000 x 6000)
+const TOP = 1600                            // sky height
+const F = 32                                // ground level (top of the floor)
+const GATE_Y = -2200                        // village wall line (south)
+
+map("de_ninja_village") {
+    .sky = "desert"
+    .wad = ["halflife.wad", "cstrike.wad"]
+    xg_textures()
+
+    // ---------------------------------------------------------- textures
+    texture("NV_ROOF_RED", 64, 64)  { tiles(16, 2, color: [170, 55, 40], grout_color: [90, 30, 25]); noise(8) }
+    texture("NV_ROOF_GRN", 64, 64)  { tiles(16, 2, color: [60, 110, 70], grout_color: [30, 60, 35]); noise(8) }
+    texture("NV_ROOF_BLU", 64, 64)  { tiles(16, 2, color: [60, 90, 140], grout_color: [30, 45, 75]); noise(8) }
+    texture("NV_WALL", 64, 64)      { fill([225, 210, 175]); clouds([205, 190, 155], [235, 222, 190], scale: 3, mix: 0.6); border(2, [150, 110, 70]) }
+    texture("NV_WALL2", 64, 64)     { fill([200, 175, 140]); clouds([180, 155, 120], [215, 192, 158], scale: 3, mix: 0.6) }
+    texture("NV_ROCK", 64, 64)      { fill([135, 115, 95]); clouds([105, 90, 75], [165, 145, 120], scale: 5, contrast: 1.4); noise(10) }
+    texture("NV_GRASS", 64, 64)     { fill([75, 120, 50]); clouds([55, 95, 35], [95, 145, 60], scale: 6); noise(14, color: true) }
+    texture("NV_PATH", 64, 64)      { fill([160, 135, 100]); clouds([140, 115, 85], [180, 155, 120], scale: 6); noise(12) }
+    texture("NV_LEAVES", 64, 64)    { fill([45, 100, 40]); clouds([30, 75, 25], [80, 140, 55], scale: 8, contrast: 1.5); noise(18, color: true) }
+    texture("NV_BARK", 64, 64)      { planks(8, color: [95, 65, 40], variation: 15, vertical: true); noise(10) }
+    texture("NV_STONE", 64, 64)     { tiles(32, 2, color: [150, 150, 145], grout_color: [95, 95, 90]); noise(8) }
+    texture("NV_GATE", 64, 64)      { planks(16, color: [120, 40, 30]); border(3, [60, 20, 15]) }
+    texture("NV_SIGN", 64, 64)      { fill([235, 225, 200]); border(4, [120, 40, 30]); text(9, 22, "NINJA", [120, 40, 30], scale: 1); text(6, 34, "VILLAGE", [120, 40, 30], scale: 1) }
+
+    // ---------------------------------------------------------- the valley (sealed shell)
+    hollow([-S, -S, 0], [S, S, TOP], thickness: 32, floor: "NV_GRASS", walls: "NV_ROCK", ceiling: "SKY", texscale: 2)
+    sun(angles: [-55, 60, 0], brightness: 270, color: [255, 240, 215], ambient: [70, 75, 90])
+
+    // ---------------------------------------------------------- north cliff with a stone monument
+    box([-S + 32, 2300, F], [S - 32, S - 32, 900], tex: "NV_ROCK", texscale: 2)
+    for i in range(5) {
+        let x = -1200 + i * 600
+        // big carved stone blocks on the cliff face (stepped)
+        box([x - 200, 2200, 500], [x + 200, 2300, 860], tex: "NV_ROCK")
+        box([x - 150, 2140, 560], [x + 150, 2200, 800], tex: "NV_STONE")
+    }
+    // stairs up to the top of the cliff (west side)
+    stairs([-2600, 1300, F], steps: 54, width: 128, rise: 16, run: 18, dir: "+y", tex: "NV_STONE")
+    box([-2600, 2272, F], [-2472, 2300, 900], tex: "NV_ROCK")
+
+    // ---------------------------------------------------------- village wall + main gate (south)
+    let gate_w = 320
+    box([-S + 32, GATE_Y, F], [-gate_w / 2 - 64, GATE_Y + 48, 320], tex: "NV_WALL2", top: "NV_ROOF_GRN")
+    box([gate_w / 2 + 64, GATE_Y, F], [S - 32, GATE_Y + 48, 320], tex: "NV_WALL2", top: "NV_ROOF_GRN")
+    for sx in [-1, 1] {
+        box([sx * (gate_w / 2) - 64, GATE_Y - 32, F], [sx * (gate_w / 2) + 64, GATE_Y + 80, 640], tex: "NV_GATE")
+    }
+    box([-gate_w / 2 - 96, GATE_Y - 48, 640], [gate_w / 2 + 96, GATE_Y + 96, 700], tex: "NV_GATE", top: "NV_ROOF_GRN")
+    box([-96, GATE_Y - 52, 520], [96, GATE_Y - 48, 620], tex: "NV_SIGN")
+
+    // ---------------------------------------------------------- roads
+    group(tex: "NV_PATH") {
+        box([-160, GATE_Y - 700, F], [160, 2100, F + 2])         // main street north-south
+        box([-2400, -160, F], [2400, 160, F + 2])                 // east-west street
+        cylinder([0, 0, F], 560, 2, sides: 24)                   // central plaza
+    }
+
+    // ---------------------------------------------------------- central tower (bomb site A)
+    cylinder([0, 0, F], 300, 420, sides: 16, tex: "NV_WALL", top: "NV_STONE")
+    cylinder([0, 0, F + 420], 340, 24, sides: 16, tex: "NV_GATE")
+    cone([0, 0, F + 444], 360, 220, sides: 16, tex: "NV_ROOF_RED")
+    // tower base entrance blocks to climb on
+    for a in range(0, 360, 90) {
+        let p = polar(380, a + 45, F)
+        crate(p, size: 64, tex: "XG_CRATE")
+    }
+    bombsite([-560, -560, F], [560, 560, F + 160])
+
+    // ---------------------------------------------------------- houses
+    fn house(pos, w, d, h, roof, wall) {
+        box([pos.x - w / 2, pos.y - d / 2, F], [pos.x + w / 2, pos.y + d / 2, F + h], tex: wall)
+        box([pos.x - w / 2 - 16, pos.y - d / 2 - 16, F + h], [pos.x + w / 2 + 16, pos.y + d / 2 + 16, F + h + 16], tex: "NV_GATE")
+        pyramid([pos.x - w / 2 - 16, pos.y - d / 2 - 16, F + h + 16], [pos.x + w / 2 + 16, pos.y + d / 2 + 16, F + h + 16 + w / 3], tex: roof)
+    }
+    let roofs = ["NV_ROOF_RED", "NV_ROOF_GRN", "NV_ROOF_BLU"]
+    let walls = ["NV_WALL", "NV_WALL2"]
+    // blocks of houses in the four quarters, leaving the streets free
+    for qx in [-1, 1] {
+        for qy in [-1, 1] {
+            for gx in range(3) {
+                for gy in range(3) {
+                    if qy > 0 and qx > 0 and gx < 2 and gy < 2 { continue }   // north-east quarter: training ground
+                    let x = qx * (800 + gx * 520)
+                    let y = qy * (800 + gy * 480)
+                    if qy < 0 and y < GATE_Y + 300 { continue }
+                    let w = choice([256, 320, 384])
+                    let d = choice([224, 288])
+                    let h = choice([192, 256, 320])
+                    house([x + randint(-40, 40), y + randint(-40, 40)], w, d, h, choice(roofs), choice(walls))
+                }
+            }
+        }
+    }
+    // wooden stairs onto a few roofs (ninjas run on rooftops)
+    stairs([-560, 520, F], steps: 12, width: 96, rise: 16, run: 20, dir: "-x", tex: "XG_WOOD")
+    stairs([560, -620, F], steps: 12, width: 96, rise: 16, run: 20, dir: "+x", tex: "XG_WOOD")
+
+    // ---------------------------------------------------------- training ground (bomb site B, north-east)
+    box([700, 700, F], [1700, 1500, F + 4], tex: "NV_PATH")
+    for i in range(5) {
+        cylinder([900 + i * 180, 1100, F + 4], 14, 96, sides: 8, tex: "NV_BARK")
+    }
+    for i in range(3) { crate([1450, 850 + i * 120, F + 4], size: 56, tex: "XG_CRATE") }
+    bombsite([700, 700, F], [1700, 1500, F + 160])
+
+    // ---------------------------------------------------------- river + bridge (east)
+    let rx0 = 2150
+    let rx1 = 2450
+    box([rx0 - 32, -2150, 0], [rx0, 2250, F], tex: "NV_ROCK")       // channel banks are the floor cut:
+    box([rx1, -2150, 0], [rx1 + 32, 2250, F], tex: "NV_ROCK")
+    water([rx0, -2150, 8], [rx1, 2250, F - 8])
+    box([rx0 - 64, -200, F], [rx1 + 64, 200, F + 24], tex: "XG_WOOD")      // bridge
+    railing([rx0 - 64, -200, F + 24], [rx1 + 64, -200, F + 24], tex: "XG_WOOD")
+    railing([rx0 - 64, 200, F + 24], [rx1 + 64, 200, F + 24], tex: "XG_WOOD")
+
+    // ---------------------------------------------------------- forest (south of the wall + edges)
+    fn tree(pos) {
+        let h = randint(260, 420)
+        cylinder([pos.x, pos.y, F], randint(14, 22), h, sides: 8, tex: "NV_BARK", texscale: 2)
+        cone([pos.x, pos.y, F + h - 60], randint(90, 130), randint(200, 280), sides: 8, tex: "NV_LEAVES", texscale: 2)
+    }
+    let planted = 0
+    let tries = 0
+    while planted < 110 and tries < 2000 {
+        tries += 1
+        let x = randint(-S + 200, S - 200)
+        let y = randint(-S + 200, 2200)
+        let outside_wall = y < GATE_Y - 250 and abs(x) > 400              // south forest, not on the road
+        let west_edge = x < -2350 and y > GATE_Y + 200 and abs(y) > 260 and not (x > -2650 and y > 1250)
+        if outside_wall or west_edge {
+            tree([x, y])
+            planted += 1
+        }
+    }
+
+    // ---------------------------------------------------------- lamps along the main street
+    for y in range(-1800, 2000, 600) {
+        if y == 0 { continue }                                   // the tower is there
+        for sx in [-1, 1] {
+            box([sx * 220 - 6, y - 6, F], [sx * 220 + 6, y + 6, F + 160], tex: "XG_WOOD")
+            box([sx * 220 - 14, y - 14, F + 160], [sx * 220 + 14, y + 14, F + 184], tex: "XG_LIGHT")
+            light([sx * 180, y, F + 150], 220, [255, 220, 170])
+        }
+    }
+
+    // ---------------------------------------------------------- teams
+    spawn_grid("ct", [0, -2700, F + 40], count: 20, spacing: 64, angle: 90)          // outside the gate
+    spawn_grid("t", [-1500, 2000, F + 37], count: 20, spacing: 64, angle: 270)       // under the cliff
+    buyzone([-500, -2950, F], [500, -2450, F + 128], team: "ct")
+    buyzone([-1900, 1700, F], [-1100, 2280, F + 128], team: "t")
+    map_params(buying: "all", bomb_radius: 600)
+
+    // weapons lying around
+    armoury([0, -620, F + 16], item: "awp")
+    armoury([-1500, 2100, F + 16], item: "ak47", count: 3)
+    armoury([0, -2600, F + 16], item: "m4a1", count: 3)
+}

@@ -44,8 +44,9 @@ Part of the [xmod](https://github.com/ghibolariuandrei97-del/xmod) family.
 
 1. **Download:** [xmod-generator.zip](https://github.com/ghibolariuandrei97-del/xmod-generator/raw/main/download/xmod-generator.zip)
 2. **Extract** it anywhere (for example `C:\xmodgen`).
-3. *(For .bsp maps)* copy the VHLT files `hlcsg.exe hlbsp.exe hlvis.exe hlrad.exe` into the `tools` folder.
-4. **Double-click `START.bat`** and choose from the menu: new map, new model, build.
+3. **Double-click `START.bat`** and choose from the menu: new map, new model, build.
+
+That's all - maps are compiled to `.bsp` by xmod Generator's own built-in compiler, nothing else to install.
 
 Your scripts are saved in `my_scripts`; your CS folder is found automatically and built maps/models are copied into it.
 
@@ -66,7 +67,7 @@ vector math (`[1,2,3] * 2`), string interpolation, imports/modules, functions th
 - import SMD (mesh + animations) and OBJ; export SMD + QC + BMP for Valve's studiomdl
 - the written file is read back with engine-identical decoding and validated
 
-**Maps (.map + .wad generation, VHLT driver, .bsp validation)**
+**Maps - with its own built-in BSP compiler (no other tools needed)**
 - brushes: box, room (`hollow`), cylinder, cone, pyramid, ramp, sphere, ring, arch, stairs,
   spiral stairs, terrain from a height function, raw planes / convex hulls - all transformable
 - per-face textures (top/bottom/sides/north/...), scale/shift/rotation, world or face alignment
@@ -75,7 +76,9 @@ vector math (`[1,2,3] * 2`), string interpolation, imports/modules, functions th
 - procedural textures written into a WAD and embedded into the BSP automatically
 - **checker**: brush validity, engine limits, missing textures, spawns stuck in walls, no lights,
   and **leak detection** that tells you where the hole is - before compiling
-- runs hlcsg/hlbsp/hlvis/hlrad with quality profiles, captures logs, explains errors
+- **built-in compiler (xbsp)**: CSG, BSP tree, player collision hulls, brush entities with origin
+  brushes, water, sky, lightmaps with sun + point/spot lights and ray-traced shadows, embedded textures
+- optionally drives VHLT (hlcsg/hlbsp/hlvis/hlrad) instead, if you put its .exe files in `tools/`
 - validates the compiled .bsp (every lump, index and limit); extracts textures/entities
 - converts existing `.map` files into scripts (`map2xgs`)
 
@@ -89,19 +92,14 @@ and maps (x-ray iso + top view). No GPU required.
 
 - **Python 3.8 or newer** (pure Python, no packages to install). On 32-bit Windows 10 use the
   "Windows installer (32-bit)" from python.org and tick *Add python.exe to PATH*.
-- For `.bsp`: the **VHLT** map compilers (v34 or newer; 32-bit builds exist). Without them you
-  still get the `.map` + `.wad`, which J.A.C.K./Hammer can compile.
+- Nothing else. (Optional: VHLT map compilers, if you prefer them over the built-in compiler.)
 
 ## Install
 
 1. Download the release zip and extract it, e.g. to `C:\xmodgen`.
 2. Open a command prompt there and run `xmodgen doctor`.
-3. Optional (maps): `xmodgen init`, then edit `xmodgen.cfg`:
-   ```ini
-   [paths]
-   tools   = C:\VHLT
-   cstrike = C:\Program Files (x86)\Steam\steamapps\common\Half-Life\cstrike
-   ```
+3. Optional: `xmodgen init` creates `xmodgen.cfg` (only needed if your CS folder is not found
+   automatically, or to switch compilers).
 
 On Linux/macOS use `./xmodgen.sh` (or `python3 -m xmodgen` from this folder).
 
@@ -179,9 +177,11 @@ tests/           python tests/run_tests.py
 
 ## Honest limits
 
-- `.bsp` files are produced by VHLT (the standard compilers everyone uses); xmod Generator
-  writes everything they need, runs them and checks the result. A built-in BSP compiler is on
-  the roadmap.
+- The built-in compiler does not compute VIS yet (every area is considered visible), so very
+  large, detailed maps render slower than VHLT-compiled ones. Lighting has no bounce light.
+  For those cases you can drop VHLT into `tools/` and xmod Generator will use it.
+- GoldSrc can hold about 1 million lightmap pixels; the compiler warns before you hit that and
+  suggests `texscale: 2` on huge floors and walls.
 - Counter-Strike **player** models need ~100 standard animations; import them from SMD files
   (decompiled from an existing player model) and build the body in script. NPCs, props, view
   models and world models are 100% scriptable.

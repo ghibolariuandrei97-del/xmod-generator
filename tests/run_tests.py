@@ -356,6 +356,54 @@ def bsp_reader_synthetic():
     assert len(b.face_polygons(0)) == 1 and b.textures[0]["name"] == "TEST"
 
 
+@test
+def builtin_bsp_compiler():
+    """Compile a map with the built-in compiler and check hull 0 / hull 1 contents at known points."""
+    from xmodgen.bsp.bspfile import load_bsp
+    p = script('''
+map("xb") {
+    texture("XG_W", 64, 64) { bricks() }
+    hollow([-256, -256, 0], [256, 256, 192], tex: "XG_W", ceiling: "SKY")
+    box([-32, -32, 16], [32, 32, 64], tex: "XG_W")
+    cylinder([120, 120, 16], 24, 96, sides: 8, tex: "XG_W")
+    entity("func_door", speed: 100) { box([-200, -200, 16], [-190, -150, 112], tex: "XG_W") }
+    water([-240, -100, 16], [-160, -20, 40])
+    spawn_ct([0, 100, 53]); spawn_t([0, -100, 53]); light([0, 0, 150], 300); sun()
+}
+''', "xb.xgs")
+    rep = build(p, os.path.join(TMP, "xbout"), load_config(None), log=lambda s: None)
+    assert not rep.failed, rep.diag.items
+    bp = [x for k, x in rep.outputs if k == "bsp"][0]
+    b = load_bsp(bp)
+    assert not b.validate().errors
+    planes = b.planes
+
+    def hull(p, node, clip):
+        while node >= 0:
+            n = (b.clipnodes if clip else b.nodes)[node]
+            pl = planes[n[0]]
+            node = n[1] if pl[0] * p[0] + pl[1] * p[1] + pl[2] * p[2] - pl[3] >= 0 else n[2]
+        return node if clip else b.leafs[-node - 1][0]
+    m = b.models[0]
+    assert hull([0, 0, 100], m["headnode"][0], False) == -1      # air
+    assert hull([0, 0, 40], m["headnode"][0], False) == -2       # inside the box
+    assert hull([250, 0, 100], m["headnode"][0], False) == -2    # inside a wall
+    assert hull([0, 0, 186], m["headnode"][0], False) == -6      # inside the sky brush
+    assert hull([0, 0, 70], m["headnode"][1], True) == -2        # player standing on the box would overlap
+    assert hull([0, 0, 101], m["headnode"][1], True) == -1       # ... but fits above it
+    assert len(b.models) == 3 and b.lumps["lighting"][1] > 0
+    ents = [e.get("classname") for e in b.entities]
+    assert "func_door" in ents and "func_water" in ents
+    # every face is on exactly one node and seen from at least one leaf
+    ref = [0] * len(b.faces)
+    for n in b.nodes:
+        for f in range(n[9], n[9] + n[10]):
+            ref[f] += 1
+    assert all(r == 1 for r in ref)
+    world_faces = set(range(m["firstface"], m["firstface"] + m["numfaces"]))
+    assert world_faces <= set(b.marksurfaces)
+
+
 # ---------------------------------------------------------------- examples
 @test
 def examples_build():

@@ -7,8 +7,8 @@ A map script builds **brushes** (convex solids) and **entities**. xmod Generator
 3. checks the map (brush validity, limits, spawns, lights, stuck spawns, missing
    textures and **leaks** with a flood fill),
 4. writes a Valve220 `.map` (opens in J.A.C.K. / Hammer / TrenchBroom),
-5. runs the VHLT compilers `hlcsg -> hlbsp -> hlvis -> hlrad` (if configured), explains
-   their errors, and
+5. compiles the `.bsp` with its **built-in compiler** (or with VHLT, if you put its .exe files in
+   `tools/`), and
 6. validates the finished `.bsp` (every lump, index and engine limit) and can copy it into `cstrike/maps`.
 
 ```js
@@ -133,21 +133,36 @@ line arguments to that compiler for this map only (e.g. `.rad = "-chop 32"`).
 
 ## Compiling
 
-Install VHLT (Vluzacn's ZHLT, v34+, has 32-bit Windows builds) and put the folder in
-`xmodgen.cfg`:
-
-```ini
-[paths]
-tools = C:\VHLT
-cstrike = C:\Program Files (x86)\Steam\steamapps\common\Half-Life\cstrike
-```
-
 ```
 xmodgen build de_tiny.xgs                   # profile from the cfg (normal)
-xmodgen build de_tiny.xgs -p fast           # quick test (fast vis, 1 bounce)
+xmodgen build de_tiny.xgs -p fast           # quick test (no shadows)
 xmodgen build de_tiny.xgs -p final --install
 xmodgen build de_tiny.xgs --no-bsp --preview   # only .map/.wad + PNG
 ```
+
+### Built-in compiler (default)
+
+Nothing to install. It does CSG, the BSP tree, the 3 player collision hulls (standing, crouching,
+large - large shares the standing hull like VHLT's `-nohull2`), brush entities (with ORIGIN brushes for
+rotating ones), water, sky, embedded textures and lightmaps:
+
+| profile | lighting |
+|---------|----------|
+| fast | direct light from lights + sun, no shadows (seconds) |
+| normal / final | ray-traced shadows from every light and the sun |
+
+Light: `light()` (brightness ~200-400), `spotlight()`, `sun()` (needs `SKY` ceiling) and its
+`ambient:` color; worldspawn `._minlight = 0.1` adds a minimum. No VIS yet: every leaf sees every leaf.
+
+Engine budgets checked for you: faces, nodes, clipnodes, leafs, planes, and the GoldSrc **lightmap
+budget (~1M pixels)**. If you get "the map needs N lightmap pixels", use `texscale: 2` (or more) on
+the biggest floors, outer walls and terrain - it halves the lightmap in both directions.
+
+### VHLT (optional)
+
+Put `hlcsg.exe hlbsp.exe hlvis.exe hlrad.exe` (VHLT v34+) in the `tools` folder (or set
+`[paths] tools =`). With `[build] compiler = auto` (default) they are used when present;
+`compiler = builtin` / `vhlt` forces one.
 
 | profile | hlvis | hlrad |
 |---------|-------|-------|

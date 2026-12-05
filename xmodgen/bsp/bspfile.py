@@ -12,8 +12,8 @@ SIZES = {"planes": 20, "vertexes": 12, "nodes": 24, "texinfo": 40, "faces": 20, 
 
 # GoldSrc engine limits (bspfile.h / engine)
 LIMITS = {
-    "models": 512, "planes": 32767, "vertexes": 65535, "nodes": 32767, "texinfo": 32767,
-    "faces": 65535, "clipnodes": 32767, "leafs": 32760, "marksurfaces": 65535, "edges": 256000,
+    "models": 400, "planes": 32767, "vertexes": 65535, "nodes": 32767, "texinfo": 8192,
+    "faces": 65535, "clipnodes": 32767, "leafs": 8192, "marksurfaces": 65535, "edges": 256000,
     "surfedges": 512000, "textures": 512, "lighting": 0x3000000, "visibility": 0x800000, "entities": 0x80000,
 }
 CONTENTS = {-1: "empty", -2: "solid", -3: "water", -4: "slime", -5: "lava", -6: "sky", -7: "origin",
@@ -161,6 +161,42 @@ class BSPFile:
                     d.error("face %d has invalid references (plane %d, edges %d+%d, texinfo %d)" % (i, planenum, firstedge, numedges, texinfo))
         if bad > 5:
             d.error("... %d bad faces in total" % bad)
+        # lightmap extents exactly like the engine (CalcSurfaceExtents): > 256 = "Bad surface extents" crash
+        import math as _m
+        lt = self.lumps["lighting"][1]
+        bad_ext = 0
+        for i, f in enumerate(self.faces):
+            planenum, side, firstedge, numedges, texinfo, lightofs = f[0], f[1], f[2], f[3], f[4], f[9]
+            if texinfo < 0 or texinfo >= nti or firstedge + numedges > nse:
+                continue
+            vecs = self.texinfo[texinfo]
+            if vecs[3] & 1:
+                continue
+            ex = []
+            for vec in (vecs[0], vecs[1]):
+                vals = []
+                for k in range(numedges):
+                    se = self.surfedges[firstedge + k]
+                    if abs(se) >= ne:
+                        break
+                    e = self.edges[abs(se)]
+                    vi = e[0] if se >= 0 else e[1]
+                    if vi >= nv:
+                        break
+                    p = self.vertexes[vi]
+                    vals.append(p[0] * vec[0] + p[1] * vec[1] + p[2] * vec[2] + vec[3])
+                if not vals:
+                    break
+                mn, mx = _m.floor(min(vals) / 16.0), _m.ceil(max(vals) / 16.0)
+                ex.append(int(mx - mn))
+            if len(ex) == 2:
+                if ex[0] * 16 > 256 or ex[1] * 16 > 256:
+                    bad_ext += 1
+                    if bad_ext <= 3:
+                        d.error("face %d has lightmap extents %dx%d (engine limit 256) - the game would crash with 'Bad surface extents'" % (i, ex[0] * 16, ex[1] * 16))
+                elif lightofs >= 0 and lightofs + (ex[0] + 1) * (ex[1] + 1) * 3 > lt:
+                    d.error("face %d lightmap runs past the end of the lighting lump" % i)
+                    break
         for i, se in enumerate(self.surfedges):
             if abs(se) >= ne:
                 d.error("surfedge %d references edge %d (only %d edges)" % (i, se, ne))
@@ -254,7 +290,7 @@ class BSPFile:
             lines.append("wads      : %s" % ws)
         return "\n".join(lines)
 
-    def face_polygons(self, model=0):
+    def face_polygons(self, model=0, with_light=False):
         """World polygons for preview: list of (points, texture_name, normal)."""
         out = []
         if model >= len(self.models):
@@ -277,7 +313,20 @@ class BSPFile:
                 nrm = [-x for x in nrm]
             ti = self.texinfo[texinfo]
             tname = self.textures[ti[2]]["name"] if 0 <= ti[2] < len(self.textures) else "?"
-            out.append((pts, tname, nrm))
+            light = None
+            lofs = f[9]
+            if lofs >= 0 and not (ti[3] & 1):
+                import math as _m
+                ex = []
+                for vec in (ti[0], ti[1]):
+                    vals = [p[0] * vec[0] + p[1] * vec[1] + p[2] * vec[2] + vec[3] for p in pts]
+                    ex.append(int(_m.ceil(max(vals) / 16.0) - _m.floor(min(vals) / 16.0)) + 1)
+                n = ex[0] * ex[1]
+                lo, ln = self.lumps["lighting"]
+                if lofs + n * 3 <= ln:
+                    raw = self.data[lo + lofs: lo + lofs + n * 3]
+                    light = (sum(raw[0::3]) / n, sum(raw[1::3]) / n, sum(raw[2::3]) / n)
+            out.append((pts, tname, nrm, light) if with_light else (pts, tname, nrm))
         return out
 
 

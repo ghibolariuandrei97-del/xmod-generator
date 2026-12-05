@@ -1,0 +1,61 @@
+// de_xmod_valley.xgs - small modern outdoor map: fractal terrain with cliff texturing, chamfered
+// architecture, boulders, glowing texture lights, sprite glows and a generated sunset skybox.
+import "textures"
+import "prefabs"
+
+seed(7)
+
+map("de_xmod_valley") {
+    xg_textures()
+    texture("XV_LAMP", 16, 16) { fill([255, 236, 190]); border(1, [210, 190, 150]) }
+    texture("XV_ROCK", 64, 64) { clouds([95, 88, 80], [140, 130, 118], scale: 6); noise(10) }
+
+    // custom sky: written to gfx/env/xv_sunset*.tga and set as the map's sky
+    sky("xv_sunset", size: 256, top: [35, 50, 110], horizon: [255, 165, 100], ground: [50, 40, 45],
+        sun: [30, 7], sun_color: [255, 210, 140], clouds: 0.45, cloud_color: [255, 200, 170],
+        mountains: 0.9, mountain_color: [60, 50, 70], seed: 11)
+    sun(angles: [-25, 210, 0], brightness: 210, color: [255, 205, 160], ambient: [70, 60, 75])
+
+    // world shell: sky on all sides, dirt below the terrain
+    hollow([-1300, -1300, -300], [1300, 1300, 1000], thickness: 32, tex: "SKY", floor: "XG_DIRT")
+
+    // rolling ground; steep parts get rock automatically, edges rise into hills
+    terrain([-1280, -1280, 0], [2560, 2560], cells: [20, 20], base: -260, tex: "XG_GRASS", cliff: "XV_ROCK",
+            cliff_slope: 0.8, noise: 45, seed: 5,
+            height: fn(x, y) {
+                let dx = abs(x - 1280) / 1280
+                let dy = abs(y - 1280) / 1280
+                return smoothstep(0.5, 1.0, max(dx, dy)) * 380 - 70
+            })
+
+    // central plaza (bombsite A) with chamfered walls and a lamp post
+    group(tex: "XG_CONCRETE") {
+        bevel_box([-260, -260, -24], [260, 260, 8], bevel: 6)
+        bevel_box([-260, 180, 8], [-60, 212, 120], bevel: 4)
+        bevel_box([60, 180, 8], [260, 212, 120], bevel: 4)
+        bevel_box([-260, -212, 8], [-228, 60, 96], bevel: 4)
+    }
+    crate_stack([150, -120, 8], rows: 2, size: 56)
+    crate([-150, 40, 8], size: 64)
+    bevel_box([-8, -8, 8], [8, 8, 190], bevel: 3, tex: "XG_METAL")
+    bevel_box([-14, -14, 190], [14, 14, 202], bevel: 3, tex: "XV_LAMP")
+    texlight("XV_LAMP", color: [255, 225, 170], brightness: 260)
+    env_sprite([0, 0, 214], "sprites/xv_glow.spr", scale: 0.6, mode: "additive", color: [255, 200, 140])
+    bombsite([-250, -200, 8], [250, 170, 140])
+
+    // scattered boulders
+    for i in range(10) {
+        let a = i * 36 + randint(-10, 10)
+        let r = randint(560, 820)
+        rock([cos(a) * r, sin(a) * r, -10], size: randint(70, 140), seed: i + 3, tex: "XV_ROCK")
+    }
+
+    // spawns on opposite sides
+    spawn_grid("t", [-700, 0, 120], count: 10, spacing: 56)
+    spawn_grid("ct", [700, 0, 120], count: 10, spacing: 56, angle: 180)
+    buyzone([-900, -300, -100], [-500, 300, 400], team: "t")
+    buyzone([500, -300, -100], [900, 300, 400], team: "ct")
+}
+
+// the glow sprite used by env_sprite above (built into sprites/xv_glow.spr)
+sprite("xv_glow", 64, effect: "glow", color: [255, 190, 120])

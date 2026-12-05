@@ -1,0 +1,12 @@
+// w_xrune_stone.xgs - stone with glowing carved ring, plus an aura sprite for env_sprite
+sprite("xg_rune_aura", 64, effect: "glow", color: [90, 200, 255], frames: 8)
+
+model("w_xrune_stone", bake_size: 256) {
+    material("stone", "stone")
+    material("rune", "glow", color: [90, 210, 255])
+    let rock = geo.sphere([0, 0, 12], 12, segments: 24, rings: 14, scale: [1, 0.8, 1.2]).displace(1.5, scale: 6, seed: 3)
+    let groove = geo.torus([0, 0, 13], 10.5, 0.9, segments: 40, sides: 8).rotate([90, 0, 0], pivot: [0, 0, 13])
+    add((rock - groove).material("stone"))
+    add(geo.torus([0, 0, 13], 10.5, 0.55, segments: 40, sides: 8).rotate([90, 0, 0], pivot: [0, 0, 13]).material("rune"))
+    sequence("idle", loop: true) { }
+}

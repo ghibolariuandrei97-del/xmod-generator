@@ -1,0 +1,12 @@
+// fx_showcase.xgs - procedural sprites (.spr) and a generated skybox. Build with --preview to see sheets.
+// Install: sprites go to cstrike/sprites/, the sky to cstrike/gfx/env/ (use --install).
+sprite("xg_glow", 64, effect: "glow", color: [255, 160, 60], frames: 6)
+sprite("xg_muzzle", 64, effect: "muzzle", frames: 3)
+sprite("xg_smoke", 64, effect: "smoke", frames: 4)
+sprite("xg_ring", 64, effect: "ring", color: [90, 200, 255], frames: 8)
+sprite("xg_spark", 64, effect: "spark", frames: 6)
+sprite("xg_flare", 64, effect: "flare", color: [200, 220, 255])
+sprite("xg_rune", 64, 64, format: "additive") {
+    frame() { circle(32, 32, 26, [80, 200, 255], filled: false, width: 3); text(20, 28, "XG", [150, 230, 255], scale: 2) }
+}
+sky("xg_dusk", size: 256, top: [30, 40, 90], horizon: [250, 150, 90], ground: [40, 35, 40], sun: [40, 6], sun_color: [255, 200, 130], clouds: 0.5, cloud_color: [255, 190, 160], mountains: 0.8, mountain_color: [50, 40, 60], stars: 0.3, seed: 4)

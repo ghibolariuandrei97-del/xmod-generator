@@ -202,7 +202,7 @@ sequence("idle", smd: "anims/idle.smd")       // animation from SMD
 
 2048 vertices per submodel (split big meshes into more submodels/body parts), 20000
 triangles per mesh, 128 bones, 100 textures, 32 body parts, 32 submodels per body part.
-CS 1.6 players run well under ~3000 triangles per model, weapons ~1000-2500.
+CS 1.6 players run well under ~3000 triangles per model; view models with hands ~3000-9000 (see docs/MODERN.md).
 
 ## Counter-Strike player models
 

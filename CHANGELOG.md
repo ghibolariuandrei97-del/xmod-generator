@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.0 - 2026-12-05 - modern quality
+
+- **Mesh engine** (`geo.*`, `add()`): rounded boxes, beveled cylinders/extrusions, capsules, tubes,
+  spheres, tori, lathe, sweep along splines, loft, grids, 2D shapes and curves; Catmull-Clark
+  subdivision with creases; booleans with operators (`-` subtract, `*` intersect, `|` union, `+` merge);
+  move/rotate/scale/mirror/bend/twist/taper/displace/warp; auto-smooth normals with sharp edges.
+- **Procedural materials + baking** (`material()`, `bake()`): 24 kinds; automatic UV unwrapping,
+  atlas packing, ambient occlusion, edge wear, cavity dirt, fake reflections, relief, glow (fullbright).
+- **Automatic vertex-limit handling**: body parts over 2048 vertices are split automatically.
+- **Hands**: `hand()` with 15 finger bones, `hand_pose()` with 8 named poses or custom curls.
+- **Animation**: Catmull-Rom spline keys (`ease: "spline"`, `sequence(interp: "spline")`), `twist_bone()`.
+- **Sprites**: `.spr` writer/reader, `sprite()` with effects (glow, flare, muzzle, smoke, spark, ring),
+  painted `frame()`s, image files and sprite sheets; `env_sprite()`; model `fx()` + generated AMXX helper.
+- **Skies**: `sky()` - procedural or panorama skyboxes written as engine-oriented TGAs.
+- **Maps**: terrain noise + slope/height texturing, `bevel_box()`, `rock()`, `texlight()`,
+  automatic lightmap budget handling (recompiles with coarser lightmaps on the largest faces).
+- **Tools**: `xmodgen pack`, `inspect`/`preview` for `.spr`, generated `docs/REFERENCE.md`.
+- `smoothstep(edge0, edge1, x)` 3-argument form.
+- Booleans only fragment polygons near the cutter (far fewer triangles).
+- New examples: `v_xknife_pro`, `v_xrifle`, `de_xmod_valley`, `fx/fx_showcase`.
+- `skills.md` rewritten from scratch.
+
 ## 1.1.0 - 2026-12-05
 
 - **Built-in BSP compiler (xbsp)** - maps compile to .bsp with no other tools:

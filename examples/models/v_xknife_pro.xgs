@@ -1,0 +1,44 @@
+model("v_xknife_pro") {
+    material("steel", "metal", color: [190, 195, 205], brushed: 0.7, scratches: 0.5, wear: 0.4)
+    material("dark", "gunmetal")
+    material("grip", "grip", color: [45, 48, 44])
+    material("glove", "glove", color: [52, 50, 46])
+    material("sleeve", "fabric", color: [70, 78, 62])
+
+    bone("root")
+    bone("arm", pos: [5, -7, -11], rot: [0, -6, 3])
+    bone("arm") {
+        add(geo.tube([-15, 0, 0], 2.5, 1.7, 11, axis: "x", segments: 24, bevel: 0.5).material("sleeve"))
+        add(geo.capsule([-14, 0, 0], [-1, 0, 0], 1.7, radius2: 1.45, segments: 18).material("glove"))
+    }
+    hand("right", parent: "arm", pos: [0.3, 0, 0], rot: [90, 0, 0], material: "glove", segments: 8)
+
+    bone("knife", parent: "r_hand", pos: [4.4, 0, -1.25])
+    bone("knife") {
+        let handle = geo.capsule([0, -2.6, 0], [0, 2.3, 0], 0.68, segments: 18, rings: 3).scale([1, 1, 0.8])
+        add(handle.material("grip"))
+        add(geo.cylinder([0, -3.1, 0], 0.62, 0.7, axis: "y", segments: 18, bevel: 0.15).material("dark"))
+        add(geo.rounded_box([-1.0, 2.3, -0.38], [1.0, 2.75, 0.38], radius: 0.15, segments: 2).material("dark"))
+        let edge = geo.spline([[0.55, 2.75], [0.65, 7], [0.3, 10.6], [-0.35, 12.2]], n: 8)
+        let outline = concat(edge, [[-0.5, 10.0], [-0.5, 2.75]])
+        let blade = geo.extrude(outline, 0.26, bevel: 0.1, z: -0.13)
+        add(blade.material("steel"))
+    }
+
+    fn grip(f) { hand_pose(f, "right", "grip") }
+    sequence("idle", fps: 12, loop: true) {
+        grip(0)
+        key(0, "arm", rot: [0, -6, 3]); key(20, "arm", rot: [1, -8, 4], ease: "smooth"); key(40, "arm", rot: [0, -6, 3], ease: "smooth")
+    }
+    sequence("slash1", fps: 30) { grip(0); key(0, "arm", rot: [0, -6, 3]); key(6, "arm", rot: [-15, -25, 45], ease: "in"); key(18, "arm", rot: [0, -6, 3], ease: "smooth") }
+    sequence("slash2", fps: 30) { grip(0); key(0, "arm", rot: [0, -6, 3]); key(6, "arm", rot: [15, -25, -40], ease: "in"); key(18, "arm", rot: [0, -6, 3], ease: "smooth") }
+    sequence("draw", fps: 30) {
+        grip(0)
+        key(0, "arm", pos: [1, -7, -28], rot: [0, 50, 0]); key(14, "arm", pos: [5, -7, -11], rot: [0, -6, 3], ease: "out")
+        event(1, 5004, "weapons/knife_deploy1.wav")
+    }
+    sequence("stab", fps: 30) { grip(0); key(0, "arm", pos: [5, -7, -11]); key(8, "arm", pos: [1, -7, -9], rot: [0, -10, 3], ease: "out"); key(14, "arm", pos: [15, -6, -9], rot: [0, -14, 3], ease: "in"); key(26, "arm", pos: [5, -7, -11], rot: [0, -6, 3], ease: "smooth") }
+    sequence("stab_miss", fps: 30) { grip(0); key(0, "arm", pos: [5, -7, -11]); key(10, "arm", pos: [15, -6, -9], ease: "in"); key(24, "arm", pos: [5, -7, -11], ease: "smooth") }
+    sequence("midslash1", fps: 30) { grip(0); key(0, "arm", rot: [0, -6, 3]); key(7, "arm", rot: [-10, -20, 35], ease: "in"); key(20, "arm", rot: [0, -6, 3], ease: "smooth") }
+    sequence("midslash2", fps: 30) { grip(0); key(0, "arm", rot: [0, -6, 3]); key(7, "arm", rot: [10, -20, -35], ease: "in"); key(20, "arm", rot: [0, -6, 3], ease: "smooth") }
+}

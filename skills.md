@@ -463,7 +463,24 @@ map("de_name") {
 ### 11.2 Brushes
 Texture options for every brush: `tex:`, `top:`, `bottom:`, `sides:`, `north:` (+Y) `south:` (-Y) `east:` (+X)
 `west:` (-X), `texscale: n|[u,v]`, `texshift: [u,v]`, `texrot: deg`, `align: "world"|"face"`.
-`group(tex:, texscale:, texshift:, texrot:, align:) { brushes }` shares settings.
+`group(tex:, texscale:, texshift:, texrot:, align:, collision:) { brushes }` shares settings.
+`collision: false` (walk through, bullets still hit) or `collision: "box"` (simple box collision) on any brush or group.
+
+**Big, detailed maps - read this.** GoldSrc allows only 8192 leafs and 32767 clipnodes. Every small brush
+standing alone in the world adds both. Put decoration into `detail() { brushes }` blocks:
+
+```text
+detail() { tombstones, trees, cars, pews, crates ... }      own func_wall: solid, keeps the world BSP small
+detail(solid: false) { blood decals, candles ... }          func_illusionary: walk through
+detail(masked: true) { box(..., tex: "{FENCE") }            {TEXTURE see-through pixels (fences, grates, plants)
+```
+
+- Use **masked textures** (`texture("{NAME", ...) { fill([0, 0, 255]); ... }` - pure blue = see-through) on one
+  thin brush instead of hundreds of bars/stalks/leaves.
+- Use generated **models as props** (`prop(origin, model: "models/x.mdl")`) for repeated round details (lanterns,
+  skulls, bottles) - they cost no BSP at all (they are not solid; keep under ~150 props).
+- The compiler simplifies the collision of round decoration automatically when clipnodes run out, and
+  fixes the lightmap budget; the leaf limit must be respected with `detail()`.
 
 | brush | signature |
 |-------|-----------|
@@ -568,6 +585,7 @@ XG_GRASS XG_TILE XG_WOOD XG_METAL XG_RUST XG_CRATE XG_GRATE XG_HAZARD XG_DOOR XG
 | server cannot read a view model's animated attachments | v_ models exist only on the client | the xmod plugin uses the rest-pose point in eye space (close, not frame-exact) |
 | no displacement / curved surfaces in BSP | BSP is convex brushes only | terrain made of prisms, cylinders/arches as brush sets |
 | ~1M lightmap pixels per map, no bounce light, no VIS in the built-in compiler | GoldSrc lightmap pages; xbsp is new | automatic budget fix; ambient light; keep maps compact or use VHLT |
+| 8192 leafs, 32767 clipnodes, ~65k faces per map | GoldSrc BSP arrays | `detail()` brush entities, masked textures, props; automatic collision simplification |
 | custom decals | they live in `decals.wad` shared by all maps | use `{TEXTURE` on thin brushes / `env_sprite` instead |
 | JPEG images | no decoder included | convert to PNG |
 | CS player models need ~100 standard animations | game code plays them by name/index | build the body in script, import the animations with SMD |
@@ -826,7 +844,15 @@ map("de_xmod_valley") {
 sprite("xv_glow", 64, effect: "glow", color: [255, 190, 120])
 ```
 
-### 18.5 Sprites and a night sky on their own
+### 18.5 A big Zombie Plague map
+The repository contains `examples/maps/zm_hollowmire.xgs` (about 600 lines): a 6144 x 5120 cursed town
+under a blood moon - church with bell tower and altar, plague graveyard with mausoleum and open graves,
+town with shops, clinic, bus depot and barricades, a farm with barn, silo and corn field, story texts
+(`trigger_multiple` + `game_text`), generated prop models, fire/candle sprites, texture lights and a bloody
+signature on the church wall. Read it as the reference for large maps: area constants, helper functions
+(`tombstone`, `dead_tree`, `car`, `fence`), `detail()` blocks and masked textures.
+
+### 18.6 Sprites and a night sky on their own
 ```js
 // fx_pack.xgs - sprites + sky only (no model/map needed)
 sprite("xg_fire_glow", 64, effect: "glow", color: [255, 150, 60], frames: 6)

@@ -285,10 +285,11 @@
 - `armoury` - armoury(origin, item: "ak47"|number, count: 1) - armoury_entity weapon pickup
 - `bombsite` - bombsite(min, max) - func_bomb_target (plant zone)
 - `buyzone` - buyzone(min, max, team: "ct"|"t"|"all") - func_buyzone
+- `detail` - detail(solid: true, masked: false, key: value...) { brushes } - decoration as its own brush entity (func_wall, or func_illusionary with solid: false) - keeps the world BSP small; masked: true shows {TEXTURE see-through pixels (fences, plants, grates)
 - `entity` - entity("classname", origin: [x,y,z], key: value, ...) { brushes for brush entities }
 - `env_sprite` - env_sprite(origin, "sprites/x.spr", scale: 1, mode: "additive"|"glow"|"alpha"|"solid", color: [..], alpha: 255, framerate: 10) - glowing sprite in a map
 - `escape_zone` - escape_zone(min, max) - func_escapezone (es_ maps)
-- `group` - group(tex: "NAME", texscale: 0.5, align: "face") { brushes } - shared texture settings
+- `group` - group(tex: "NAME", texscale: 0.5, align: "face", collision: true|false|"box") { brushes } - shared texture/collision settings
 - `hostage` - hostage(origin, angle: 0, model: "models/scientist.mdl") - hostage_entity
 - `hurt_zone` - hurt_zone(min, max, damage: 10) - trigger_hurt
 - `ladder` - ladder(min, max, tex: "LADDER" visual texture on a separate brush) - func_ladder volume

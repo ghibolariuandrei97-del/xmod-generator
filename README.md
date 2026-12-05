@@ -49,9 +49,9 @@ jointed fingers, sprites, generated skyboxes, organic terrain and automatic engi
 |:--:|:--:|:--:|
 | ![knife](docs/images/v_xknife_pro.png) | ![rifle](docs/images/v_xrifle.png) | ![valley](docs/images/de_xmod_valley.png) |
 
-| `v_runeblade` as seen in game (`_preview_ingame.png`) | | |
-|:--:|:--:|:--:|
-| ![runeblade](docs/images/v_runeblade_ingame.png) | | |
+| `v_runeblade` as seen in game (`_preview_ingame.png`) | `zm_hollowmire` - big Zombie Plague map (church, graveyard, town, farm) |
+|:--:|:--:|
+| ![runeblade](docs/images/v_runeblade_ingame.png) | ![zm](docs/images/zm_hollowmire.png) |
 
 | generated skybox `xg_dusk` (6 faces) | procedural sprites (`.spr`) | hand poses (`hand_pose(..., "grip")`) |
 |:--:|:--:|:--:|

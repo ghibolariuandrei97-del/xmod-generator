@@ -606,6 +606,33 @@ model("v_tplug") {
     assert os.path.exists(os.path.join(out, "models", "v_tplug_preview_ingame.png"))
     expect_error('model("x") { game_weapon("knife") }', "weapon class name")
 
+
+@test
+def detail_entities_and_collision():
+    s, out = run("""
+map("t_detail") {
+    texture("W", 16, 16) { fill([90, 90, 90]) }
+    texture("{FENCE", 16, 16) { fill([0, 0, 255]); rect(6, 0, 4, 16, [20, 20, 20]) }
+    hollow([-512, -512, 0], [512, 512, 256], tex: "W")
+    detail() { box([0, 0, 16], [32, 32, 48], tex: "W"); cylinder([100, 0, 16], 16, 64, tex: "W") }
+    detail(solid: false) { box([-100, 0, 16], [-90, 10, 17], tex: "W") }
+    detail(masked: true) { box([-200, -200, 16], [-196, 200, 80], tex: "{FENCE") }
+    box([200, 200, 16], [232, 232, 48], tex: "W", collision: false)
+    group(collision: "box") { cylinder([300, 0, 16], 16, 64, tex: "W") }
+    spawn_t([0, 200, 60])
+}
+""")
+    md = s.maps[0]
+    cls = [e.classname for e in md.entities if e.brushes]
+    assert cls.count("func_wall") == 2 and cls.count("func_illusionary") == 1
+    masked = [e for e in md.entities if e.kv.get("rendermode") == "4"]
+    assert len(masked) == 1 and masked[0].kv.get("renderamt") == "255"
+    flags = [b.flags for b in md.world.brushes]
+    assert any("nonsolid" in f for f in flags) and any("clipbox" in f for f in flags)
+    src = script(open(os.path.join(TMP, "t.xgs")).read(), "t_detail.xgs")
+    rep = build(src, os.path.join(TMP, "detail"), load_config(None), log=lambda s: None)
+    assert not rep.failed, rep.diag.errors
+
 # ---------------------------------------------------------------- examples
 @test
 def examples_build():

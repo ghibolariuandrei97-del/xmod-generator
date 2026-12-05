@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 - 2026-12-05
+
+- `detail(solid:, masked:) { }`: decoration as its own brush entity (func_wall / func_illusionary) - keeps
+  big maps under the GoldSrc leaf/clipnode limits; `masked: true` for {see-through textures.
+- Brush option `collision: false | "box"` (also in `group()`).
+- Compiler: when clipnodes exceed 32767 it simplifies the collision of round decoration and recompiles
+  (clear error instead of a crash); previews draw {masked textures without the blue.
+- New example: `zm_hollowmire` - big Zombie Plague map (church, graveyard, town, farm, story texts, blood moon).
+- `rock(flat:)` no longer reports a false "unknown option" warning.
+
 ## 2.0.1 - 2026-12-05
 
 - Model plugins are now **xmod** (Lua) plugins instead of AMX Mod X: `<model>_xmod.lua` precaches the model and

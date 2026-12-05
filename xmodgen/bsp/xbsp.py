@@ -36,6 +36,12 @@ class CompileError(Exception):
     pass
 
 
+class ClipnodeError(CompileError):
+    def __init__(self, msg, count):
+        CompileError.__init__(self, msg)
+        self.count = count
+
+
 class LightBudgetError(CompileError):
     def __init__(self, msg, luxels):
         CompileError.__init__(self, msg)
@@ -502,14 +508,16 @@ def mark_leaves(ps, node, w, side_child, out):
 
 # ------------------------------------------------------------------ clip hulls
 
-def expand_brush(b, half):
+def expand_brush(b, half, box=False):
+    """Planes of the brush grown by the player hull. box=True: use only the bounding box
+    (far fewer clipnodes - used for small round/complex decoration)."""
     planes = []
     pts = [p for f in b.faces if f.winding for p in f.winding]
     if not pts:
         return []
     mins = [min(p[k] for p in pts) for k in range(3)]
     maxs = [max(p[k] for p in pts) for k in range(3)]
-    for f in b.faces:
+    for f in ([] if box else b.faces):
         n = f.normal
         off = abs(n[0]) * half[0] + abs(n[1]) * half[1] + abs(n[2]) * half[2]
         planes.append((n, f.dist + off))
@@ -737,6 +745,7 @@ class XBSPCompiler:
         self.log = log
         self.shadows = shadows
         self.hull2 = hull2
+        self.clip_level = 0
         self.ps = PlaneSet()
         self.out = {k: [] for k in ("nodes", "leafs", "faces", "texinfo", "clipnodes", "marks", "models",
                                     "verts", "edges", "surfedges")}
@@ -878,8 +887,10 @@ class XBSPCompiler:
             for b, c in cls:
                 if c in ("origin", "skip"):
                     continue
+                if "nonsolid" in b.flags:
+                    continue
                 contents = CONTENTS_WATER if (water_entity or c == "water") else CONTENTS_SOLID
-                fr = make_frag(ps, expand_brush(b, half), contents)
+                fr = make_frag(ps, expand_brush(b, half, self.clip_as_box(b)), contents)
                 if fr is not None:
                     frs.append(fr)
             emins = [mins[k] - half[k] - 32 for k in range(3)]
@@ -889,6 +900,19 @@ class XBSPCompiler:
         if heads[2] is None:
             heads[2] = heads[1]
         return heads, mins, maxs, time.time() - t0
+
+    def clip_as_box(self, b):
+        """Simplified collision for complex decoration (cylinders, rocks, bevels, hulls).
+        clip_level rises automatically when the map has too many clipnodes."""
+        if "clipbox" in b.flags:
+            return True
+        if self.clip_level <= 0 or len(b.faces) <= 6:
+            return False                      # boxes and wedges always keep exact collision
+        pts = [p for f in b.faces if f.winding for p in f.winding]
+        if not pts:
+            return False
+        size = max(max(p[k] for p in pts) - min(p[k] for p in pts) for k in range(3))
+        return size <= (128, 512, 1e9)[min(self.clip_level, 3) - 1]
 
     def emit_hull0(self, root, is_world):
         out = self.out
@@ -1155,6 +1179,8 @@ class XBSPCompiler:
         for (pi, side, fe, ne, ti, lo, _) in out["faces"]:
             styles = (0, 255, 255, 255) if lo >= 0 else (255, 255, 255, 255)
             faces += struct.pack("<HhiHh4Bi", pi, side, fe, ne, ti, styles[0], styles[1], styles[2], styles[3], lo)
+        if len(out["clipnodes"]) > 32767:
+            raise ClipnodeError("the map needs %d clipnodes, GoldSrc allows 32767" % len(out["clipnodes"]), len(out["clipnodes"]))
         clipnodes = b"".join(struct.pack("<i2h", pl, c0, c1) for (pl, c0, c1) in out["clipnodes"])
         # leafs + marksurfaces
         marks = []
@@ -1287,20 +1313,30 @@ def compile_bsp(md, bsp_path, textures, wad_names, log=print, shadows=True, auto
             b.compute_windings()
             b.drop_unused_faces()
     expand_texlights(md, log)
-    for attempt in range(4):
+    clip_level = 0
+    attempt = 0
+    while True:
+        attempt += 1
         c = XBSPCompiler(md, textures, log, shadows)
+        c.clip_level = clip_level
         try:
             world_kv, ents = c.compile()
+            size = c.write(bsp_path, world_kv, ents, wad_names)
             break
         except LightBudgetError as e:
-            if not auto_budget or attempt == 3:
+            if not auto_budget or attempt >= 6:
                 raise
             ratio = e.luxels / (LUXEL_BUDGET * 0.85)
             log("    lightmaps over budget (%d luxels) - adjusting automatically and recompiling" % e.luxels)
             if not _relax_lightmaps(md, ratio, log):
                 raise
-
-    size = c.write(bsp_path, world_kv, ents, wad_names)
+        except ClipnodeError as e:
+            if not auto_budget or clip_level >= 3:
+                raise CompileError(str(e) + ". Put small decoration into detail() { } / decor() { } blocks "
+                                   "(own brush entities) or use fewer round shapes.")
+            clip_level += 1
+            log("    %d clipnodes (max 32767) - simplifying collision of %s round decoration and recompiling" % (
+                e.count, ("small", "medium", "all")[clip_level - 1]))
     if c.stats["lost"]:
         log("    removed %d hidden face pieces (inside solid)" % c.stats["lost"])
     return size

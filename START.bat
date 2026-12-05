@@ -5,7 +5,7 @@ if not exist "my_scripts" mkdir "my_scripts"
 :menu
 cls
 echo ================================================
-echo              xmod Generator 2.0
+echo              xmod Generator 2.1
 echo ================================================
 echo.
 echo   1 - Make a NEW MAP

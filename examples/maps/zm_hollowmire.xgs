@@ -1,0 +1,622 @@
+// zm_hollowmire.xgs - Zombie Plague map: the cursed town of Hollowmire under a blood moon.
+// Build: START.bat -> 3 -> zm_hollowmire   or:  xmodgen build zm_hollowmire.xgs --install --preview
+// Play:  map zm_hollowmire        Size: 6144 x 5120 units (as big as de_aztec), 4 big areas.
+//
+// THE STORY OF HOLLOWMIRE
+//   1887 - Father Morgan builds the church of St. Morgana on the hill above a plague graveyard.
+//   1953 - The Grady family farm feeds the whole valley. Old Grady swears "the soil moves at night".
+//   2009 - The town of Hollowmire grows around the crossroads: shops, the Mercy clinic, the bus depot.
+//   Last October the blood moon rose. The church bell rang by itself for three nights.
+//   On the fourth night the graveyard opened. The town fell in one hour.
+//   Survivors barricaded the city streets. Someone wrote a name in blood behind the altar...
+//
+// Areas:  NORTH-WEST church of St. Morgana (bell tower, nave, crypt stairs)
+//         NORTH graveyard (tombstones, crosses, mausoleum, open graves, dead trees)
+//         EAST the town (streets, shops, clinic, bus depot, barricades, burning barrels)
+//         SOUTH-WEST Grady farm (barn with hay loft, silo, farmhouse, corn field, well, scarecrow)
+//         CENTER the crossroads square with the dead fountain.
+import "prefabs"
+
+seed(1313)
+
+const SX = 3072                         // half width (X)
+const SY = 2560                         // half depth (Y)
+const TOP = 1500                        // sky height
+const F = 32                            // ground level (top of the floor)
+
+// ======================================================================= small models used as props
+// they are built together with the map: build/models/zm_hollowmire/*.mdl
+model("zm_hollowmire/lantern", bake_size: 128) {
+    material("iron", "gunmetal", color: [50, 48, 46], wear: 0.9)
+    material("flame", "glow", color: [255, 170, 70])
+    add(geo.cylinder([0, 0, 0], 5, 1.5, segments: 12, bevel: 0.4).material("iron"))
+    for a in range(0, 360, 90) {
+        add(geo.capsule([cos(a) * 4.2, sin(a) * 4.2, 1], [cos(a) * 4.2, sin(a) * 4.2, 13], 0.5, segments: 6, rings: 1).material("iron"))
+    }
+    add(geo.cone([0, 0, 13], 6, 5, segments: 12).material("iron"))
+    add(geo.torus([0, 0, 19], 1.6, 0.4, segments: 10, sides: 6).rotate([90, 0, 0], pivot: [0, 0, 19]).material("iron"))
+    add(geo.sphere([0, 0, 6], 2.6, segments: 10, rings: 8, scale: [1, 1, 1.6]).material("flame"))
+    sequence("idle", loop: true) { }
+}
+model("zm_hollowmire/skull", bake_size: 128) {
+    material("bone", "bone", color: [200, 188, 160])
+    let head = geo.sphere([0, 0, 6], 5, segments: 16, rings: 10, scale: [1.15, 0.9, 1]).displace(0.3, scale: 3, seed: 2)
+    let jaw = geo.rounded_box([-1.5, -3, 0], [4.5, 3, 3.5], radius: 1)
+    let eyes = geo.sphere([4.6, 1.8, 6.5], 1.4, segments: 8, rings: 6) + geo.sphere([4.6, -1.8, 6.5], 1.4, segments: 8, rings: 6)
+    add(((head + jaw) - eyes).material("bone"))
+    sequence("idle", loop: true) { }
+}
+
+// fire glow for burning barrels and candles (sprites/zm_fire.spr)
+sprite("zm_fire", 64, effect: "glow", color: [255, 120, 40], frames: 8)
+sprite("zm_candle", 32, effect: "glow", color: [255, 190, 110], frames: 4)
+
+map("zm_hollowmire") {
+    // =================================================================== textures
+    fn noisy(name, base, dark, sc = 5, n = 10) {
+        texture(name, 64, 64) { fill(base); clouds(dark, base, scale: sc, contrast: 1.3); noise(n) }
+    }
+    noisy("ZM_GROUND", [58, 54, 44], [36, 34, 28], 6, 14)          // dead grass / mud
+    noisy("ZM_MUD", [60, 46, 34], [38, 28, 20], 5, 12)
+    noisy("ZM_ROCK", [74, 70, 66], [44, 42, 40], 5, 10)
+    noisy("ZM_ASPHALT", [44, 44, 46], [30, 30, 32], 8, 12)
+    noisy("ZM_DIRTROAD", [82, 68, 50], [56, 46, 34], 6, 12)
+    noisy("ZM_HAY", [160, 132, 70], [110, 88, 40], 8, 20)
+    noisy("ZM_CORN", [96, 98, 52], [60, 62, 30], 6, 16)
+    noisy("ZM_LEAVES", [40, 44, 30], [22, 26, 18], 8, 16)
+    texture("ZM_STONE", 64, 64)    { tiles(32, 2, color: [92, 90, 86], grout_color: [52, 50, 48], variation: 14); grime([40, 50, 35], amount: 0.4); noise(8) }
+    texture("ZM_CHURCH", 64, 64)   { bricks(32, 16, color: [96, 90, 84], mortar_color: [50, 48, 46], variation: 12); grime([30, 40, 28], amount: 0.45, scale: 5); noise(8) }
+    texture("ZM_BRICK", 64, 64)    { bricks(32, 16, color: [110, 52, 40], mortar_color: [55, 50, 45]); grime([25, 25, 25], amount: 0.4); noise(8) }
+    texture("ZM_PLASTER", 64, 64)  { fill([120, 112, 96]); clouds([90, 84, 72], [130, 122, 104], scale: 3); grime([50, 45, 35], amount: 0.35); noise(6) }
+    texture("ZM_WOOD", 64, 64)     { planks(16, color: [92, 64, 42], variation: 22); grime([40, 30, 20], amount: 0.3); noise(8) }
+    texture("ZM_BARN", 64, 64)     { planks(16, color: [110, 36, 28], variation: 16, vertical: true); grime([40, 30, 25], amount: 0.5); noise(8) }
+    texture("ZM_ROOF", 64, 64)     { tiles(16, 2, color: [58, 44, 40], grout_color: [30, 24, 22]); grime([20, 20, 20], amount: 0.4); noise(8) }
+    texture("ZM_METAL", 64, 64)    { metal([88, 90, 92]); grime([90, 50, 25], amount: 0.55, scale: 5); rivets(32, 2, [120, 120, 125]) }
+    texture("ZM_RUST", 64, 64)     { metal([100, 70, 50]); grime([70, 35, 20], amount: 0.7, scale: 4); noise(12) }
+    texture("ZM_CONCRETE", 64, 64) { fill([96, 96, 92]); clouds([70, 70, 68], [104, 104, 100], scale: 4, mix: 0.7); noise(8); grid(64, [60, 60, 58]) }
+    texture("ZM_CURB", 32, 32)     { fill([110, 108, 104]); noise(10); border(1, [70, 70, 68]) }
+    texture("ZM_IRON", 16, 16)     { fill([28, 26, 26]); noise(6) }
+    texture("ZM_TOMB", 64, 64)     { fill([100, 100, 104]); clouds([70, 72, 74], [118, 118, 122], scale: 6); grime([40, 55, 35], amount: 0.5); noise(8) }
+    texture("ZM_MARBLE", 64, 64)   { fill([150, 148, 144]); clouds([110, 108, 106], [170, 168, 164], scale: 3, contrast: 1.6); noise(4) }
+    texture("ZM_PEW", 32, 32)      { planks(8, color: [70, 40, 26], variation: 10) }
+    texture("ZM_CARPET", 32, 32)   { fill([90, 14, 18]); noise(10); border(2, [140, 110, 40]) }
+    texture("ZM_WATER", 64, 64)    { fill([20, 30, 26]); clouds([14, 22, 18], [30, 44, 36], scale: 4) }
+    texture("ZM_BLOOD", 32, 32)    { fill([70, 4, 6]); clouds([45, 0, 2], [95, 10, 12], scale: 3); noise(6) }
+    // lights: every face with these textures glows (texlight below)
+    texture("ZM_LAMP", 16, 16)     { fill([255, 200, 120]); border(1, [180, 130, 70]) }
+    texture("ZM_CANDLE", 16, 16)   { fill([255, 220, 160]) }
+    texture("ZM_REDLAMP", 16, 16)  { fill([255, 40, 30]) }
+    texture("{ZM_FENCE", 64, 64)   {                              // see-through iron fence (masked)
+        fill([0, 0, 255])
+        for x in range(4, 64, 16) { rect(x, 6, 4, 58, [26, 24, 24]); rect(x - 1, 0, 6, 8, [36, 32, 30]) }
+        rect(0, 14, 64, 4, [30, 28, 28]); rect(0, 50, 64, 4, [30, 28, 28])
+    }
+    texture("{ZM_CORNROW", 64, 128) {                             // dry corn stalks (masked)
+        fill([0, 0, 255])
+        for i in range(9) {
+            let x = 3 + i * 7 + randint(-2, 2)
+            let top = randint(8, 40)
+            line(x, top, x + randint(-3, 3), 127, [96, 98, 52], width: 2)
+            for k in range(3) {
+                let y = randint(top + 10, 110)
+                line(x, y, x + choice([-9, 9]), y - randint(4, 14), [110, 104, 58], width: 2)
+            }
+        }
+    }
+    texture("ZM_GLASS", 64, 64)    {                              // stained church window (glows dimly)
+        fill([40, 20, 60]); checker(16, [120, 20, 30], [30, 40, 120]); grid(16, [20, 20, 20], width: 2)
+        circle(32, 32, 14, [200, 160, 40], filled: false, width: 3)
+    }
+    // building fronts: dark windows / one lit window
+    texture("ZM_FACADE", 128, 128) {
+        bricks(32, 16, color: [86, 76, 66], mortar_color: [46, 42, 38], variation: 14); grime([25, 25, 25], amount: 0.4)
+        for wx in [16, 72] { for wy in [16, 72] {
+            rect(wx, wy, 40, 44, [30, 28, 28]); rect(wx, wy, 40, 44, [70, 62, 50], filled: false, width: 3)
+            line(wx + 20, wy, wx + 20, wy + 44, [60, 52, 40], width: 2)
+        } }
+        noise(6)
+    }
+    texture("ZM_FACADE_LIT", 128, 128) {
+        bricks(32, 16, color: [86, 76, 66], mortar_color: [46, 42, 38], variation: 14); grime([25, 25, 25], amount: 0.4)
+        for wx in [16, 72] { for wy in [16, 72] {
+            rect(wx, wy, 40, 44, wx == 16 and wy == 72 ? [230, 170, 90] : [30, 28, 28]); rect(wx, wy, 40, 44, [70, 62, 50], filled: false, width: 3)
+        } }
+        noise(6)
+    }
+    texture("ZM_SHOP", 128, 64) {
+        fill([60, 56, 52]); rect(8, 22, 112, 38, [22, 26, 28]); rect(8, 22, 112, 38, [90, 80, 60], filled: false, width: 2)
+        rect(0, 0, 128, 18, [110, 30, 24]); noise(6)
+    }
+    // signs telling the story
+    fn sign(name, w, lines, bg, fg, sc = 1) {
+        texture(name, w, 64) {
+            fill(bg); border(3, [30, 24, 20])
+            for i, t in lines { text((w - text_width(t, scale: sc)) / 2, 10 + i * (9 * sc + 4), t, fg, scale: sc) }
+            grime([20, 18, 16], amount: 0.35); noise(8)
+        }
+    }
+    sign("ZM_SIGN_TOWN", 128, ["HOLLOWMIRE", "POP. 2409", "POP. 0"], [40, 70, 45], [220, 220, 200])
+    sign("ZM_SIGN_CHURCH", 128, ["ST. MORGANA", "CHURCH", "EST. 1887"], [70, 60, 50], [210, 190, 140])
+    sign("ZM_SIGN_FARM", 128, ["GRADY FARM", "KEEP OUT", "THEY COME AT NIGHT"], [90, 70, 40], [30, 20, 14])
+    sign("ZM_SIGN_CLINIC", 128, ["MERCY CLINIC", "NO MORE", "BEDS"], [200, 200, 196], [150, 20, 20])
+    sign("ZM_SIGN_DEPOT", 128, ["BUS DEPOT", "LAST BUS", "OCT 31"], [40, 60, 90], [230, 220, 120])
+    sign("ZM_SIGN_STORE", 128, ["MILLERS", "GROCERY", "LOOTED"], [120, 90, 40], [20, 14, 10])
+    sign("ZM_SIGN_HELP", 128, ["HELP US", "WE ARE", "INSIDE"], [96, 96, 92], [140, 6, 8], 1)
+    // the bloody signature behind the altar
+    texture("ZM_CRAXOR", 256, 128) {
+        bricks(32, 16, color: [96, 90, 84], mortar_color: [50, 48, 46], variation: 12); grime([30, 40, 28], amount: 0.4)
+        let blood = [125, 6, 8]
+        text((256 - text_width("CRAXOR", scale: 5)) / 2, 10, "CRAXOR", blood, scale: 5)
+        text((256 - text_width("HAS BEEN HERE", scale: 3)) / 2, 62, "HAS BEEN HERE", blood, scale: 3)
+        for i in range(34) {                                   // drips running down from the letters
+            let x = randint(30, 226)
+            let y0 = choice([44, 46, 86, 88])
+            let len = randint(6, 34)
+            line(x, y0, x, min(126, y0 + len), [110, 4, 6], width: choice([1, 2, 2, 3]))
+            circle(x, min(125, y0 + len), 2, [90, 2, 4])
+        }
+        for i in range(18) { circle(randint(8, 248), randint(4, 124), randint(1, 3), [100, 6, 8]) }   // splatter
+        circle(236, 104, 12, [80, 2, 4]); circle(222, 112, 6, [80, 2, 4])                             // hand smear
+        noise(5)
+    }
+
+    // =================================================================== sky + light
+    sky("zm_bloodmoon", size: 256, top: [6, 4, 12], horizon: [58, 18, 24], ground: [8, 6, 8],
+        moon: [135, 28], moon_color: [235, 70, 50], moon_size: 7, stars: 0.55, clouds: 0.5,
+        cloud_color: [70, 30, 36], cloud_shadow: [16, 10, 14], mountains: 0.55, mountain_color: [10, 8, 12],
+        haze: 0.3, seed: 66)
+    // moonlight comes FROM the moon (yaw 135) so the light travels toward yaw 315
+    sun(angles: [-28, 315, 0], brightness: 55, color: [190, 120, 130], ambient: [16, 13, 20])
+    texlight("ZM_LAMP", color: [255, 175, 90], brightness: 110, spacing: 96)
+    texlight("ZM_CANDLE", color: [255, 190, 120], brightness: 60, spacing: 48)
+    texlight("ZM_REDLAMP", color: [255, 30, 20], brightness: 160, spacing: 64)
+    texlight("ZM_GLASS", color: [140, 60, 160], brightness: 60, spacing: 128)
+    texlight("ZM_FACADE_LIT", color: [255, 170, 90], brightness: 14, spacing: 384)
+
+    // =================================================================== the valley (sealed shell)
+    hollow([-SX, -SY, 0], [SX, SY, TOP], thickness: 32, floor: "ZM_GROUND", walls: "ZM_ROCK", ceiling: "SKY", texscale: 2)
+    // rocky hills along the edges hide the box shape
+    detail() { for i in range(36) {
+        let side = i % 4
+        let t = randf(-1, 1)
+        let p = side == 0 ? [t * (SX - 200), SY - 150, F] : (side == 1 ? [t * (SX - 200), -SY + 150, F] : (side == 2 ? [SX - 150, t * (SY - 200), F] : [-SX + 150, t * (SY - 200), F]))
+        rock(p, size: [randint(300, 520), randint(300, 520), randint(220, 520)], seed: i + 1, points: 12, tex: "ZM_ROCK")
+    } }
+
+    // =================================================================== roads + crossroads square
+    group(tex: "ZM_ASPHALT", texscale: 2) {
+        box([-SX + 32, -192, F], [SX - 32, 192, F + 2])                // main street west-east
+        box([-192, -SY + 32, F], [192, SY - 32, F + 2])                // north-south road
+    }
+    group(tex: "ZM_CURB") {
+        for sy in [-1, 1] {
+            box([400, sy * 192 - (sy > 0 ? 0 : 96), F], [SX - 32, sy * 192 + (sy > 0 ? 96 : 0), F + 8])   // city sidewalks
+        }
+    }
+    // dead fountain in the middle of the square
+    cylinder([0, 0, F], 300, 4, sides: 24, tex: "ZM_STONE")
+    ring([0, 0, F + 4], 190, 220, 36, segments: 20, tex: "ZM_MARBLE")
+    cylinder([0, 0, F + 4], 190, 12, sides: 20, tex: "ZM_WATER")
+    cylinder([0, 0, F + 4], 26, 120, sides: 12, tex: "ZM_MARBLE")
+    cylinder([0, 0, F + 124], 70, 10, sides: 12, tex: "ZM_MARBLE")
+    cylinder([0, 0, F + 134], 12, 60, sides: 8, tex: "ZM_MARBLE")
+    // a statue of Father Morgan (head knocked off)
+    box([-16, -10, F + 134], [16, 10, F + 200], tex: "ZM_MARBLE")
+    box([-6, -10, F + 160], [6, 10, F + 166], tex: "ZM_BLOOD")
+    box([-330, -330, F], [-280, -280, F + 96], tex: "ZM_SIGN_TOWN")
+    box([-312, -290, F + 96], [-298, -276, F + 160], tex: "ZM_IRON")
+
+    // =================================================================== story triggers (text for the player who enters)
+    fn story(name, min, max, text, color = "200 30 30") {
+        trigger("trigger_multiple", min, max, target: name, wait: 20)
+        entity("game_text", origin: [(min.x + max.x) / 2, (min.y + max.y) / 2, F + 64], targetname: name, message: text,
+               x: -1, y: 0.25, effect: 2, color: color, color2: "255 200 200", fadein: 0.04, fadeout: 1.5, holdtime: 5, fxtime: 0.3, channel: 3)
+    }
+    story("st_square", [-260, -260, F], [260, 260, F + 120], "HOLLOWMIRE - the town that died in one night")
+    story("st_church", [-1500, 560, F], [-1100, 700, F + 120], "ST. MORGANA CHURCH (1887)\nThe bell rang by itself for three nights...")
+    story("st_grave", [-450, 900, F], [-300, 1300, F + 120], "THE OLD PLAGUE GRAVEYARD\nThe ground here is still moving")
+    story("st_town", [420, -180, F], [560, 180, F + 120], "MAIN STREET\nThe survivors barricaded it. It was not enough.")
+    story("st_farm", [-900, -760, F], [-780, -500, F + 120], "GRADY FARM\n\"The soil moves at night\" - old Grady, 1953")
+
+    // =================================================================== NORTH-WEST: the church of St. Morgana
+    let CX0 = -1900
+    let CX1 = -900
+    let CY0 = 800
+    let CY1 = 2000
+    // stone platform + steps
+    box([CX0 - 80, CY0 - 160, F], [CX1 + 80, CY1 + 80, F + 16], tex: "ZM_STONE")
+    stairs([-1500, CY0 - 220, F], steps: 1, width: 200, rise: 16, run: 60, dir: "+y", tex: "ZM_STONE")
+    // nave walls (thick stone, door in the south wall, tall windows)
+    group(tex: "ZM_CHURCH") {
+        door_wall([CX0, CY0, F + 16], [CX1, CY0 + 32, F + 400], door_w: 160, door_h: 200, door_at: -1400, axis: "x", tex: "ZM_CHURCH")
+        box([CX0, CY1 - 32, F + 16], [CX1, CY1, F + 400])                                      // apse wall
+        for sx in [0, 1] {
+            let x0 = sx == 0 ? CX0 : CX1 - 32
+            // side walls with 4 window gaps (stained glass in the gap)
+            for w in range(5) {
+                let y0 = CY0 + 32 + w * 232
+                box([x0, y0, F + 16], [x0 + 32, y0 + 120, F + 400])
+                if w < 4 {
+                    box([x0, y0 + 120, F + 16], [x0 + 32, y0 + 232, F + 140])
+                    box([x0, y0 + 120, F + 300], [x0 + 32, y0 + 232, F + 400])
+                    box([x0 + 12, y0 + 120, F + 140], [x0 + 20, y0 + 232, F + 300], tex: "ZM_GLASS")
+                }
+            }
+        }
+    }
+    // pitched roof: two wedges meeting at the ridge + gable ends
+    wedge([CX0 - 32, CY0 - 32, F + 400], [-1400, CY1 + 32, F + 640], dir: "+x", tex: "ZM_ROOF")
+    wedge([-1400, CY0 - 32, F + 400], [CX1 + 32, CY1 + 32, F + 640], dir: "-x", tex: "ZM_ROOF")
+    // inside: floor, carpet aisle, pews, altar, candles, broken organ
+    box([CX0 + 32, CY0 + 32, F + 16], [CX1 - 32, CY1 - 32, F + 18], tex: "ZM_STONE")
+    box([-1460, CY0 + 32, F + 18], [-1340, CY1 - 260, F + 19], tex: "ZM_CARPET")
+    detail() { for row in range(9) {
+        let y = CY0 + 140 + row * 96
+        for sx in [-1, 1] {
+            let x0 = sx < 0 ? CX0 + 80 : -1320
+            let x1 = sx < 0 ? -1480 : CX1 - 80
+            if row == 3 and sx > 0 { continue }                           // one pew is missing (barricade material)
+            box([x0, y, F + 18], [x1, y + 12, F + 52], tex: "ZM_PEW")   // seat
+            box([x0, y + 12, F + 18], [x1, y + 16, F + 80], tex: "ZM_PEW")  // backrest
+        }
+    } }
+    // knocked-over pews used as a barricade at the door
+    box([-1540, CY0 + 60, F + 18], [-1260, CY0 + 76, F + 50], tex: "ZM_PEW")
+    wedge([-1540, CY0 + 76, F + 18], [-1260, CY0 + 110, F + 64], dir: "-y", tex: "ZM_PEW")
+    // altar platform + altar + cross
+    box([CX0 + 32, CY1 - 260, F + 18], [CX1 - 32, CY1 - 32, F + 40], tex: "ZM_MARBLE")
+    stairs([-1520, CY1 - 290, F + 18], steps: 1, width: 240, rise: 11, run: 30, dir: "+y", tex: "ZM_MARBLE")
+    bevel_box([-1490, CY1 - 180, F + 40], [-1310, CY1 - 120, F + 96], bevel: 6, tex: "ZM_MARBLE")
+    box([-1404, CY1 - 40, F + 120], [-1396, CY1 - 34, F + 330], tex: "ZM_WOOD")
+    box([-1450, CY1 - 40, F + 260], [-1350, CY1 - 34, F + 270], tex: "ZM_WOOD")
+    // blood pool under the altar
+    detail(solid: false) { box([-1440, CY1 - 250, F + 40], [-1330, CY1 - 190, F + 41], tex: "ZM_BLOOD") }
+    // >>> the signature: CRAXOR HAS BEEN HERE, written in blood on the apse wall <<<
+    box([-1528, CY1 - 34, F + 80], [-1272, CY1 - 32, F + 208], tex: "ZM_CRAXOR", texscale: 1, align: "face")
+    // candles on the altar and stands along the walls
+    detail(solid: false) {
+        for x in [-1470, -1440, -1360, -1330] { cylinder([x, CY1 - 150, F + 96], 2, 10, sides: 6, tex: "ZM_CANDLE") }
+        for i in range(4) { for sx in [CX0 + 56, CX1 - 56] {
+            let y = CY0 + 200 + i * 240
+            cylinder([sx, y, F + 18], 6, 70, sides: 6, tex: "ZM_IRON")
+            cylinder([sx, y, F + 88], 3, 10, sides: 6, tex: "ZM_CANDLE")
+        } }
+    }
+    for x in [-1470, -1440, -1360, -1330] {
+        env_sprite([x, CY1 - 150, F + 110], "sprites/zm_candle.spr", scale: 0.15, mode: "additive", color: [255, 190, 120], framerate: 8)
+    }
+    for i in range(4) {
+        for sx in [CX0 + 56, CX1 - 56] {
+            let y = CY0 + 200 + i * 240
+            env_sprite([sx, y, F + 102], "sprites/zm_candle.spr", scale: 0.2, mode: "additive", color: [255, 190, 120], framerate: 8)
+        }
+    }
+    // broken organ pipes in the north-east corner
+    detail() { for i in range(7) {
+        cylinder([CX1 - 70, CY1 - 280 + i * 30, F + 18], 10, 140 + (i % 4) * 40, sides: 8, tex: "ZM_METAL")
+    } }
+    // bell tower in front of the church (south-west corner), climbable by ladder
+    let TX = CX0 + 20
+    let TY = CY0 - 140
+    group(tex: "ZM_CHURCH") {
+        door_wall([TX, TY, F + 16], [TX + 220, TY + 24, F + 760], door_w: 80, door_h: 128, axis: "x", tex: "ZM_CHURCH")
+        box([TX, TY + 196, F + 16], [TX + 220, TY + 220, F + 760])
+        box([TX, TY + 24, F + 16], [TX + 24, TY + 196, F + 760])
+        box([TX + 196, TY + 24, F + 16], [TX + 220, TY + 196, F + 760])
+        // belfry: four corner pillars, open arches
+        for cx in [TX, TX + 184] { for cy in [TY, TY + 184] { box([cx, cy, F + 760], [cx + 36, cy + 36, F + 920]) } }
+        box([TX - 8, TY - 8, F + 920], [TX + 228, TY + 228, F + 944])
+    }
+    box([TX + 24, TY + 24, F + 600], [TX + 196, TY + 196, F + 616], tex: "ZM_WOOD")       // belfry floor
+    box([TX + 24, TY + 24, F + 744], [TX + 196, TY + 196, F + 760], tex: "ZM_WOOD")
+    ladder([TX + 150, TY + 170, F + 16], [TX + 190, TY + 196, F + 744])
+    box([TX + 150, TY + 192, F + 16], [TX + 190, TY + 196, F + 744], tex: "ZM_WOOD")
+    // the bell (cone + rim) and the spire with a cross
+    cone([TX + 110, TY + 110, F + 790], 48, 90, sides: 12, tex: "ZM_RUST")
+    pyramid([TX - 8, TY - 8, F + 944], [TX + 228, TY + 228, F + 1240], tex: "ZM_ROOF")
+    box([TX + 106, TY + 106, F + 1240], [TX + 114, TY + 114, F + 1340], tex: "ZM_IRON")
+    box([TX + 80, TY + 106, F + 1300], [TX + 140, TY + 114, F + 1308], tex: "ZM_IRON")
+    box([TX + 40, TY - 10, F + 260], [TX + 180, TY - 6, F + 324], tex: "ZM_SIGN_CHURCH")
+    // crypt entrance next to the church (dead end with a red light)
+    box([CX1 + 40, CY0 + 300, F], [CX1 + 200, CY0 + 320, F + 120], tex: "ZM_CHURCH")
+    box([CX1 + 40, CY0 + 480, F], [CX1 + 200, CY0 + 500, F + 120], tex: "ZM_CHURCH")
+    box([CX1 + 180, CY0 + 320, F], [CX1 + 200, CY0 + 480, F + 120], tex: "ZM_CHURCH")
+    box([CX1 + 40, CY0 + 300, F + 120], [CX1 + 200, CY0 + 500, F + 140], tex: "ZM_STONE")
+    box([CX1 + 150, CY0 + 380, F + 100], [CX1 + 170, CY0 + 420, F + 110], tex: "ZM_REDLAMP")
+    prop([CX1 + 120, CY0 + 400, F], model: "models/zm_hollowmire/skull.mdl")
+    prop([CX1 + 100, CY0 + 360, F], model: "models/zm_hollowmire/skull.mdl", angles: [0, 120, 0])
+
+    // =================================================================== NORTH: the plague graveyard
+    let GX0 = -700
+    let GX1 = 1100
+    let GY0 = 700
+    let GY1 = 2250
+    // iron fence with a gate facing the road
+    // one see-through panel per side (masked texture) instead of hundreds of bar brushes
+    fn fence(a, b) {
+        box([min(a.x, b.x) - 2, min(a.y, b.y) - 2, F], [max(a.x, b.x) + 2, max(a.y, b.y) + 2, F + 64], tex: "{ZM_FENCE", texshift: [0, 32])
+    }
+    detail(masked: true) {
+        fence([GX0, GY0, F], [-140, GY0, F]); fence([140, GY0, F], [GX1, GY0, F])
+        fence([GX1, GY0, F], [GX1, GY1, F])
+        fence([GX0, GY1, F], [GX1, GY1, F])
+    }
+    for gx in [-140, 140] { bevel_box([gx - 16, GY0 - 16, F], [gx + 16, GY0 + 16, F + 110], bevel: 4, tex: "ZM_STONE") }
+    // muddy paths inside
+    box([-120, GY0, F], [120, GY1 - 300, F + 1], tex: "ZM_MUD")
+    box([GX0 + 40, 1500, F], [GX1 - 40, 1620, F + 1], tex: "ZM_MUD")
+    // rows of tombstones, crosses and a few open graves
+    fn tombstone(p, kind) {
+        if kind == 0 {
+            bevel_box([p.x - 20, p.y - 5, F], [p.x + 20, p.y + 5, F + 52], bevel: 3, tex: "ZM_TOMB")
+            cylinder([p.x, p.y - 5, F + 52], 20, 10, sides: 6, axis: "y", tex: "ZM_TOMB")
+        } elif kind == 1 {
+            box([p.x - 4, p.y - 4, F], [p.x + 4, p.y + 4, F + 70], tex: "ZM_TOMB")
+            box([p.x - 18, p.y - 4, F + 44], [p.x + 18, p.y + 4, F + 52], tex: "ZM_TOMB")
+        } elif kind == 2 {
+            // tilted old stone
+            brush(points: [[p.x - 18, p.y - 6, F], [p.x + 18, p.y - 6, F], [p.x - 18, p.y + 6, F], [p.x + 18, p.y + 6, F],
+                           [p.x - 16, p.y + 4, F + 44], [p.x + 20, p.y + 4, F + 40], [p.x - 16, p.y + 14, F + 44], [p.x + 20, p.y + 14, F + 40]], tex: "ZM_TOMB")
+        } else {
+            // open grave: dirt mound + dark pit lid broken
+            box([p.x - 26, p.y - 50, F], [p.x + 26, p.y + 50, F + 4], tex: "ZM_BLOOD")
+            wedge([p.x + 26, p.y - 50, F], [p.x + 70, p.y + 50, F + 28], dir: "-x", tex: "ZM_MUD")
+            bevel_box([p.x - 30, p.y + 56, F], [p.x + 30, p.y + 66, F + 40], bevel: 3, tex: "ZM_TOMB")
+        }
+    }
+    detail() { for row in range(6) {
+        for col in range(14) {
+            let x = GX0 + 90 + col * 120 + randint(-12, 12)
+            let y = GY0 + 140 + row * 210 + randint(-10, 10)
+            if abs(x) < 170 or (y > 1460 and y < 1660) { continue }       // keep the paths free
+            if x > 500 and y > 1700 { continue }                           // mausoleum area
+            if random() < 0.12 { continue }
+            tombstone([x, y], random() < 0.1 ? 3 : randint(0, 2))
+        }
+    } }
+    // the mausoleum of the Morgan family (enterable)
+    let MX = 760
+    let MY = 1950
+    group(tex: "ZM_MARBLE") {
+        door_wall([MX - 160, MY - 140, F], [MX + 160, MY - 116, F + 200], door_w: 72, door_h: 120, axis: "x", tex: "ZM_MARBLE")
+        box([MX - 160, MY + 116, F], [MX + 160, MY + 140, F + 200])
+        box([MX - 160, MY - 116, F], [MX - 136, MY + 116, F + 200])
+        box([MX + 136, MY - 116, F], [MX + 160, MY + 116, F + 200])
+        box([MX - 176, MY - 156, F + 200], [MX + 176, MY + 156, F + 224])
+    }
+    pyramid([MX - 176, MY - 156, F + 224], [MX + 176, MY + 156, F + 320], tex: "ZM_ROOF")
+    for px in [MX - 120, MX + 120] { pillar([px, MY - 180, F], radius: 14, height: 200, tex: "ZM_MARBLE", trim: "ZM_STONE") }
+    bevel_box([MX - 70, MY - 20, F], [MX + 70, MY + 60, F + 44], bevel: 6, tex: "ZM_STONE")         // sarcophagus (lid pushed off)
+    wedge([MX - 80, MY + 60, F], [MX + 80, MY + 100, F + 30], dir: "-y", tex: "ZM_STONE")
+    box([MX - 10, MY + 100, F + 150], [MX + 10, MY + 110, F + 160], tex: "ZM_REDLAMP")
+    prop([MX, MY + 20, F + 46], model: "models/zm_hollowmire/skull.mdl", angles: [0, 270, 0])
+    // dead trees (trunk + crooked branches)
+    fn dead_tree(p) {
+        let h = randint(200, 340)
+        cylinder([p.x, p.y, F], randint(10, 16), h, sides: 7, radius2: 6, tex: "ZM_WOOD")
+        for b in range(3) {
+            let a = randint(0, 359)
+            let z = F + h * (0.5 + b * 0.15)
+            let e = polar(randint(60, 110), a, z + randint(30, 70))
+            brush(points: [[p.x - 4, p.y - 4, z], [p.x + 4, p.y - 4, z], [p.x, p.y + 5, z], [p.x, p.y, z + 10],
+                           [p.x + e.x - 2, p.y + e.y - 2, e.z], [p.x + e.x + 2, p.y + e.y, e.z + 3]], tex: "ZM_WOOD")
+        }
+    }
+    detail() { for i in range(10) { dead_tree([randint(GX0 + 60, GX1 - 60), randint(GY0 + 80, GY1 - 80)]) } }
+    // graveyard lanterns
+    detail() { for p in [[-200, GY0 + 40], [200, GY0 + 40], [-200, 1560], [200, 1560]] { box([p.x - 4, p.y - 4, F], [p.x + 4, p.y + 4, F + 110], tex: "ZM_IRON") } }
+    for p in [[-200, GY0 + 40], [200, GY0 + 40], [-200, 1560], [200, 1560]] {
+        prop([p.x, p.y, F + 110], model: "models/zm_hollowmire/lantern.mdl")
+        light([p.x, p.y, F + 120], 90, [255, 160, 80])
+    }
+    sound([0, 1500, F + 100], "ambience/wind1.wav", volume: 6, radius: "large")
+
+    // =================================================================== EAST: the town
+    fn block(x0, y0, x1, y1, h, lit = false) {
+        box([x0, y0, F], [x1, y1, F + h], tex: lit ? "ZM_FACADE_LIT" : "ZM_FACADE", top: "ZM_CONCRETE", texscale: 2)
+        // roof parapet + water tank on some roofs
+        box([x0 - 8, y0 - 8, F + h], [x1 + 8, y1 + 8, F + h + 16], tex: "ZM_CONCRETE")
+        if random() < 0.35 { cylinder([(x0 + x1) / 2, (y0 + y1) / 2, F + h + 16], 40, 80, sides: 10, tex: "ZM_RUST") }
+    }
+    // north side of main street
+    block(560, 400, 980, 900, 384, true)
+    block(1060, 400, 1500, 820, 448)
+    block(2000, 400, 2500, 1000, 512, true)
+    block(2580, 400, 2960, 860, 320)
+    block(560, 1050, 1100, 1700, 448)
+    block(1700, 1150, 2400, 1700, 384, true)
+    block(2500, 1150, 2960, 2300, 576)
+    // south side
+    block(560, -900, 1000, -400, 320)
+    block(2160, -1050, 2600, -400, 448, true)
+    block(2680, -900, 2960, -400, 384)
+    block(560, -2300, 1300, -1500, 512, true)
+    block(2300, -2300, 2960, -1300, 448)
+    // grocery store (enterable) between the north blocks
+    let SX0 = 1560
+    let SX1 = 1940
+    group(tex: "ZM_BRICK") {
+        door_wall([SX0, 400, F], [SX1, 424, F + 256], door_w: 128, door_h: 140, axis: "x", tex: "ZM_BRICK")
+        box([SX0, 1000, F], [SX1, 1024, F + 256])
+        box([SX0, 424, F], [SX0 + 24, 1000, F + 256])
+        box([SX1 - 24, 424, F], [SX1, 1000, F + 256])
+        box([SX0 - 8, 392, F + 256], [SX1 + 8, 1032, F + 276], tex: "ZM_CONCRETE")
+    }
+    box([SX0 + 120, 392, F + 170], [SX1 - 120, 398, F + 234], tex: "ZM_SIGN_STORE")
+    detail() { for row in range(3) {                                                          // shelves
+        box([SX0 + 80, 560 + row * 140, F], [SX1 - 80, 590 + row * 140, F + 96], tex: "ZM_WOOD")
+    } }
+    box([SX0 + 60, 900, F + 200], [SX0 + 80, 940, F + 210], tex: "ZM_LAMP")
+    box([SX1 - 80, 520, F + 200], [SX1 - 60, 560, F + 210], tex: "ZM_LAMP")
+    crate_stack([SX0 + 120, 450, F], rows: 2, size: 48, tex: "ZM_WOOD")
+    // Mercy clinic (enterable, red emergency lights, blood trail)
+    let KX0 = 1100
+    let KX1 = 1900
+    let KY0 = -1100
+    let KY1 = -420
+    group(tex: "ZM_PLASTER") {
+        door_wall([KX0, KY1 - 24, F], [KX1, KY1, F + 288], door_w: 160, door_h: 150, axis: "x", tex: "ZM_PLASTER")
+        box([KX0, KY0, F], [KX1, KY0 + 24, F + 288])
+        box([KX0, KY0 + 24, F], [KX0 + 24, KY1 - 24, F + 288])
+        box([KX1 - 24, KY0 + 24, F], [KX1, KY1 - 24, F + 288])
+        // inner wall with a doorway -> two rooms
+        door_wall([KX0 + 24, -800, F], [KX1 - 24, -776, F + 288], door_w: 96, door_h: 120, door_at: 1700, axis: "x", tex: "ZM_PLASTER")
+        box([KX0 - 8, KY0 - 8, F + 288], [KX1 + 8, KY1 + 8, F + 308], tex: "ZM_CONCRETE")
+    }
+    box([KX0 + 300, KY1 + 2, F + 190], [KX0 + 500, KY1 + 8, F + 254], tex: "ZM_SIGN_CLINIC")
+    detail() { for i in range(4) {                                                             // beds
+        let x = KX0 + 120 + i * 170
+        box([x, -1060, F], [x + 70, -900, F + 30], tex: "ZM_METAL")
+        box([x + 2, -1058, F + 30], [x + 68, -902, F + 40], tex: i == 1 ? "ZM_BLOOD" : "ZM_MARBLE")
+    } }
+    for x in [KX0 + 200, KX0 + 500] { box([x, -620, F + 270], [x + 30, -600, F + 288], tex: "ZM_REDLAMP") }
+    detail(solid: false) { for i in range(8) { box([KX0 + 200 + i * 60, KY1 - 140 + (i % 3) * 20, F], [KX0 + 236 + i * 60, KY1 - 110 + (i % 3) * 20, F + 1], tex: "ZM_BLOOD") } }
+    box([KX0 + 640, KY1 - 160, F], [KX0 + 750, KY1 - 140, F + 60], tex: "ZM_SIGN_HELP")
+    // bus depot (big open shed + crashed bus)
+    let BX0 = 1400
+    let BX1 = 2200
+    let BY0 = -2300
+    let BY1 = -1500
+    for x in [BX0, BX0 + 400, BX1 - 32] { for y in [BY0, BY1 - 32] { box([x, y, F], [x + 32, y + 32, F + 300], tex: "ZM_METAL") } }
+    box([BX0 - 16, BY0 - 16, F + 300], [BX1 + 16, BY1 + 16, F + 320], tex: "ZM_RUST")
+    box([BX0, BY1 + 20, F + 230], [BX0 + 128, BY1 + 26, F + 294], tex: "ZM_SIGN_DEPOT")
+    detail() {
+    box([BX0 + 120, BY0 + 220, F + 16], [BX0 + 600, BY0 + 330, F + 140], tex: "ZM_METAL")          // the bus
+    box([BX0 + 130, BY0 + 222, F + 80], [BX0 + 590, BY0 + 328, F + 118], tex: "ZM_GLASS")
+    for wx in [BX0 + 180, BX0 + 520] { for wy in [BY0 + 212, BY0 + 330] { cylinder([wx, wy, F + 24], 24, 8, sides: 10, axis: "y", tex: "ZM_IRON") } }
+    }
+    // barricades across main street (sandbags + cars + barbed wire posts)
+    fn car(p, ang) {
+        rotate([0, 0, ang], pivot: p) {
+            bevel_box([p.x - 90, p.y - 40, F + 14], [p.x + 90, p.y + 40, F + 56], bevel: 8, tex: "ZM_RUST")
+            bevel_box([p.x - 50, p.y - 36, F + 56], [p.x + 40, p.y + 36, F + 90], bevel: 8, tex: "ZM_METAL")
+            for wx in [p.x - 56, p.x + 56] { for wy in [p.y - 42, p.y + 34] { cylinder([wx, wy, F + 14], 14, 8, sides: 6, axis: "y", tex: "ZM_IRON") } }
+        }
+    }
+    detail() {
+        car([800, 40, F], 15); car([1150, -90, F], -40); car([1900, 60, F], 80); car([2500, -40, F], 5)
+        car([700, -1300, F], 60); car([1250, 1020, F], 0)
+    }
+    fn sandbags(a, len, dir = "y") {
+        for i in range(ceil(len / 48)) {
+            let o = i * 48
+            let p = dir == "y" ? [a.x, a.y + o] : [a.x + o, a.y]
+            bevel_box([p.x - 24, p.y - 22, F + 2], [p.x + 24, p.y + 22, F + 26], bevel: 6, tex: "ZM_HAY")
+            if i % 2 == 0 { bevel_box([p.x - 22, p.y - 20, F + 26], [p.x + 22, p.y + 20, F + 46], bevel: 6, tex: "ZM_HAY") }
+        }
+    }
+    detail() {
+        sandbags([1400, -180], 160); sandbags([1400, 60], 130)
+        sandbags([2200, -180], 120); sandbags([2200, 30], 160)
+    }
+    // burning barrels (light + fire sprite)
+    let barrels = [[1350, 250], [2150, -250], [1700, -1400], [900, 1000], [2700, 1100], [300, -300], [-300, 300]]
+    detail() { for p in barrels { cylinder([p.x, p.y, F], 18, 44, sides: 10, tex: "ZM_RUST") } }
+    fn fire_barrel(p) {
+        env_sprite([p.x, p.y, F + 64], "sprites/zm_fire.spr", scale: 0.7, mode: "additive", color: [255, 140, 60], framerate: 10)
+        light([p.x, p.y, F + 80], 130, [255, 120, 40])
+    }
+    for p in barrels { fire_barrel(p) }
+    // street lamps along main street (glowing heads)
+    detail() { for x in range(560, SX - 100, 420) {
+        for sy in [-1, 1] {
+            let y = sy * 250
+            box([x - 5, y - 5, F + 8], [x + 5, y + 5, F + 260], tex: "ZM_IRON")
+            box([x - 5, y - sy * 60, F + 252], [x + 5, y + 5 * sy, F + 260], tex: "ZM_IRON")
+            box([x - 14, y - sy * 70 - 10, F + 238], [x + 14, y - sy * 70 + 10, F + 252], tex: (x / 420) % 3 == 0 ? "ZM_REDLAMP" : "ZM_LAMP")
+        }
+    } }
+    // trash, crates and debris in the alleys
+    detail() { for i in range(16) {
+        let p = [randint(600, 2900), randint(-2200, 2200)]
+        if abs(p.y) < 300 { continue }
+        crate([p.x, p.y, F], size: choice([32, 40, 48]), tex: "ZM_WOOD")
+    } }
+    sound([1700, 0, F + 200], "ambience/wind2.wav", volume: 5, radius: "large")
+
+    // =================================================================== SOUTH-WEST: the Grady farm
+    // barn: plank walls with a big open door, gable roof, hay loft
+    let RX0 = -2700
+    let RX1 = -1900
+    let RY0 = -2200
+    let RY1 = -1500
+    group(tex: "ZM_BARN") {
+        door_wall([RX0, RY1 - 24, F], [RX1, RY1, F + 320], door_w: 240, door_h: 220, axis: "x", tex: "ZM_BARN")
+        box([RX0, RY0, F], [RX1, RY0 + 24, F + 320])
+        box([RX0, RY0 + 24, F], [RX0 + 24, RY1 - 24, F + 320])
+        box([RX1 - 24, RY0 + 24, F], [RX1, RY1 - 24, F + 320])
+    }
+    wedge([RX0 - 32, RY0 - 32, F + 320], [-2300, RY1 + 32, F + 520], dir: "+x", tex: "ZM_ROOF")
+    wedge([-2300, RY0 - 32, F + 320], [RX1 + 32, RY1 + 32, F + 520], dir: "-x", tex: "ZM_ROOF")
+    box([RX0 + 24, RY0 + 24, F + 180], [RX1 - 24, RY0 + 300, F + 196], tex: "ZM_WOOD")       // hay loft
+    ladder([RX1 - 120, RY0 + 300, F], [RX1 - 80, RY0 + 308, F + 196])
+    box([RX1 - 120, RY0 + 304, F], [RX1 - 80, RY0 + 308, F + 196], tex: "ZM_WOOD")
+    detail() { for i in range(6) {                                                             // hay bales up and down
+        cylinder([RX0 + 100 + i * 110, RY0 + 120, F + 196], 34, 80, sides: 10, axis: "y", tex: "ZM_HAY")
+        if i % 2 == 0 { bevel_box([RX0 + 70 + i * 110, RY1 - 220, F], [RX0 + 160 + i * 110, RY1 - 160, F + 48], bevel: 6, tex: "ZM_HAY") }
+    } }
+    box([RX0 + 300, RY1 - 300, F + 150], [RX0 + 320, RY1 - 280, F + 160], tex: "ZM_LAMP")
+    box([RX0 + 260, RY1 + 4, F + 230], [RX0 + 388, RY1 + 10, F + 294], tex: "ZM_SIGN_FARM")
+    // silo
+    cylinder([-1700, -2050, F], 120, 560, sides: 16, tex: "ZM_METAL", texscale: 2)
+    cone([-1700, -2050, F + 560], 130, 100, sides: 16, tex: "ZM_RUST")
+    ladder([-1590, -2060, F], [-1576, -2040, F + 520])
+    // farmhouse (enterable)
+    let HX0 = -1500
+    let HX1 = -1000
+    let HY0 = -1300
+    let HY1 = -900
+    group(tex: "ZM_WOOD") {
+        door_wall([HX0, HY1 - 16, F], [HX1, HY1, F + 192], door_w: 80, door_h: 112, axis: "x", tex: "ZM_WOOD")
+        window_wall([HX0, HY0, F], [HX1, HY0 + 16, F + 192], win_w: 120, win_h: 64, sill: 56, axis: "x", tex: "ZM_WOOD")
+        window_wall([HX0, HY0 + 16, F], [HX0 + 16, HY1 - 16, F + 192], win_w: 96, win_h: 64, sill: 56, axis: "y", tex: "ZM_WOOD")
+        box([HX1 - 16, HY0 + 16, F], [HX1, HY1 - 16, F + 192])
+    }
+    wedge([HX0 - 24, HY0 - 24, F + 192], [-1250, HY1 + 24, F + 320], dir: "+x", tex: "ZM_ROOF")
+    wedge([-1250, HY0 - 24, F + 192], [HX1 + 24, HY1 + 24, F + 320], dir: "-x", tex: "ZM_ROOF")
+    box([HX0 + 40, HY0 + 40, F], [HX0 + 160, HY0 + 100, F + 36], tex: "ZM_WOOD")                  // table
+    box([HX1 - 60, HY1 - 120, F + 150], [HX1 - 40, HY1 - 100, F + 160], tex: "ZM_LAMP")
+    box([HX0 + 200, HY0 + 120, F], [HX0 + 300, HY0 + 160, F + 1], tex: "ZM_BLOOD")
+    // corn field (rows of dry stalks) - zombies hide in here
+    detail(solid: false, masked: true) {
+        for row in range(8) { box([-2760, -1230 + row * 90, F], [-1900, -1228 + row * 90, F + 128], tex: "{ZM_CORNROW", texshift: [0, 32]) }
+        for col in range(10) { box([-2740 + col * 90, -1240, F], [-2738 + col * 90, -600, F + 128], tex: "{ZM_CORNROW", texshift: [0, 32]) }
+    }
+    // scarecrow in the field
+    box([-2320, -930, F], [-2312, -922, F + 170], tex: "ZM_WOOD")
+    box([-2360, -930, F + 130], [-2272, -922, F + 138], tex: "ZM_WOOD")
+    bevel_box([-2334, -936, F + 100], [-2298, -916, F + 150], bevel: 4, tex: "ZM_HAY")
+    bevel_box([-2326, -934, F + 150], [-2306, -918, F + 172], bevel: 5, tex: "ZM_HAY")
+    // fences around the farm
+    fn wood_fence(a, b) { railing(a, b, height: 48, post_every: 64, tex: "ZM_WOOD") }
+    detail() {
+        wood_fence([-2900, -1300, F], [-1600, -1300, F]); wood_fence([-1600, -1300, F], [-1600, -500, F])
+        wood_fence([-2900, -500, F], [-1900, -500, F])
+    }
+    // the well
+    ring([-1300, -1650, F], 40, 56, 44, segments: 12, tex: "ZM_STONE")
+    cylinder([-1300, -1650, F], 40, 4, sides: 12, tex: "ZM_WATER")
+    for sx in [-1, 1] { box([-1300 + sx * 52 - 4, -1654, F + 44], [-1300 + sx * 52 + 4, -1646, F + 130], tex: "ZM_WOOD") }
+    wedge([-1366, -1690, F + 130], [-1300, -1610, F + 170], dir: "+x", tex: "ZM_ROOF")
+    wedge([-1300, -1690, F + 130], [-1234, -1610, F + 170], dir: "-x", tex: "ZM_ROOF")
+    // tractor
+    bevel_box([-1200, -2250, F + 30], [-1060, -2170, F + 90], bevel: 8, tex: "ZM_RUST")
+    bevel_box([-1210, -2240, F + 90], [-1140, -2180, F + 150], bevel: 6, tex: "ZM_METAL")
+    for wy in [-2260, -2168] { cylinder([-1180, wy, F + 44], 44, 10, sides: 12, axis: "y", tex: "ZM_IRON"); cylinder([-1080, wy, F + 22], 22, 10, sides: 10, axis: "y", tex: "ZM_IRON") }
+    // dirt road from the farm to the crossroads
+    box([-1900, -500, F], [-192, -300, F + 1], tex: "ZM_DIRTROAD", texscale: 2)
+    sound([-2300, -1800, F + 100], "ambience/wind1.wav", volume: 5, radius: "large")
+
+    // =================================================================== west side: dead forest between church and farm
+    detail() { for i in range(26) {
+        let p = [randint(-2900, -1000), randint(-400, 600)]
+        if abs(p.y) < 230 { continue }                                             // keep the road free
+        dead_tree(p)
+    } }
+
+    // =================================================================== players
+    // Zombie Plague: everyone spawns as a human, so spread the spawns over the square and main street
+    spawn_grid("ct", [0, -700, F + 40], count: 16, spacing: 64, angle: 90)
+    spawn_grid("t", [-700, 0, F + 40], count: 16, spacing: 64, angle: 0)
+    map_params(buying: "none")
+}

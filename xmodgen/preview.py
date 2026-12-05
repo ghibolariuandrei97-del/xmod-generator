@@ -253,6 +253,21 @@ def _poly_tris(pts):
     return [(pts[0], pts[i], pts[i + 1]) for i in range(1, len(pts) - 1)]
 
 
+def _tex_color(name, img):
+    """Average color of a texture; for {masked textures the transparent blue pixels are ignored."""
+    if img is None:
+        return _name_color(name)
+    if not name.startswith("{"):
+        return img.average_color()
+    r = g = b = n = 0
+    p = img.px
+    for i in range(0, len(p), 4):
+        if p[i + 3] < 128 or (p[i] < 40 and p[i + 1] < 40 and p[i + 2] > 200):
+            continue
+        r += p[i]; g += p[i + 1]; b += p[i + 2]; n += 1
+    return (r // n, g // n, b // n) if n else _name_color(name)
+
+
 def map_tris_from_brushes(md, tex_images=None):
     tex_images = tex_images or {}
     out = []
@@ -263,7 +278,7 @@ def map_tris_from_brushes(md, tex_images=None):
                 if f.tex.upper() in skip or not f.winding:
                     continue
                 img = tex_images.get(f.tex.upper())
-                color = _name_color(f.tex) if img is None else img.average_color()
+                color = _tex_color(f.tex, img)
                 if f.tex.upper().startswith("SKY"):
                     color = SKY_COLOR
                 for a, bb, c in _poly_tris(f.winding):
@@ -284,7 +299,7 @@ def map_tris_from_bsp(bsp, tex_images=None):
         if tname.upper() in ("AAATRIGGER", "CLIP", "ORIGIN", "NULL", "SKIP", "HINT"):
             continue
         img = tex_images.get(tname.upper())
-        color = img.average_color() if img else _name_color(tname)
+        color = _tex_color(tname, img)
         if light is not None:
             # show the compiled lightmap: GoldSrc treats 128 as 'normal' brightness
             color = tuple(min(255, int(color[k] * light[k] / 110.0)) for k in range(3))

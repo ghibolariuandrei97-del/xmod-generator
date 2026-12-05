@@ -38,7 +38,7 @@ def _v3(c, i, name, default=Ellipsis):
     return to_vec(v, 3, c, name)
 
 
-TEXPROPS = ("tex", "texscale", "texshift", "texrot", "align")
+TEXPROPS = ("tex", "texscale", "texshift", "texrot", "align", "collision")
 
 
 class MapCtx(Ctx):
@@ -196,6 +196,12 @@ def make_brush(c, polys, tags=None):
     if probs and any("no volume" in p for p in probs):
         raise c.error("this brush has no volume (check that min < max and sizes are not zero)")
     b.drop_unused_faces()
+    col = c.opt("collision", s.attr("collision"))       # true (exact) | false (walk through) | "box"
+    if col is not None:
+        if str(col) == "box":
+            b.flags.add("clipbox")
+        elif not truthy(col):
+            b.flags.add("nonsolid")
     target = s.find("entity")
     if target is not None:
         target.obj.brushes.append(b)
@@ -296,7 +302,22 @@ def map_fn(c):
     return name
 
 
-@api("group", 'group(tex: "NAME", texscale: 0.5, align: "face") { brushes } - shared texture settings')
+@api("detail", 'detail(solid: true, masked: false, key: value...) { brushes } - decoration as its own brush entity (func_wall, or func_illusionary with solid: false) - keeps the world BSP small; masked: true shows {TEXTURE see-through pixels (fences, plants, grates)')
+def detail_fn(c):
+    if c.block is None:
+        raise c.error("detail() needs a { block } of brushes")
+    solid = truthy(c.opt("solid", True))
+    kv = _entity_kv(c, skip=("solid", "masked"))
+    if truthy(c.opt("masked", False)):
+        kv.setdefault("rendermode", "4")
+        kv.setdefault("renderamt", "255")
+    e = add_entity(c, "func_wall" if solid else "func_illusionary", kv)
+    if not e.brushes:
+        _map(c).obj.entities.remove(e)
+    return 0
+
+
+@api("group", 'group(tex: "NAME", texscale: 0.5, align: "face", collision: true|false|"box") { brushes } - shared texture/collision settings')
 def group_fn(c):
     s = _s(c)
     _map(c)
@@ -1018,8 +1039,9 @@ def b_rock(c):
     import random
     ctr = _v3(c, 0, "center")
     size = c.opt("size", 64)
+    flat = float(c.opt("flat", 0.6))          # height factor when size is one number
     if isinstance(size, (int, float)):
-        size = [size, size, size * float(c.opt("flat", 0.6))]
+        size = [size, size, size * flat]
     size = to_vec(size, 3, c, "size")
     rnd = random.Random(int(c.opt("seed", 1)))
     n = max(8, min(40, int(c.opt("points", 18))))

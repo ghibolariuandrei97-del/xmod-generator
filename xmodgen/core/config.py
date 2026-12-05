@@ -9,11 +9,12 @@ DEFAULT_CFG = """; xmod Generator configuration
 
 [paths]
 ; Folder that contains the VHLT map compilers (hlcsg, hlbsp, hlvis, hlrad).
-; Download VHLT v34 (or newer), unzip it and point this at the folder with the .exe files.
+; Leave empty to use the "tools" folder inside xmod Generator (just copy the .exe files there).
 ; Example: tools = C:\\VHLT\\bin
 tools =
 
 ; Your Counter-Strike folder (for install and for finding WADs like cstrike.wad)
+; Leave empty to search the usual Steam / non-Steam folders automatically.
 ; Example: cstrike = C:\\Program Files (x86)\\Steam\\steamapps\\common\\Half-Life\\cstrike
 cstrike =
 
@@ -50,6 +51,29 @@ PROFILES = {
 }
 
 
+HOME = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+CSTRIKE_GUESSES = []
+for _drive in ("C:", "D:", "E:", "F:"):
+    for _p in (r"\Program Files (x86)\Steam\steamapps\common\Half-Life\cstrike",
+               r"\Program Files\Steam\steamapps\common\Half-Life\cstrike",
+               r"\Steam\steamapps\common\Half-Life\cstrike",
+               r"\SteamLibrary\steamapps\common\Half-Life\cstrike",
+               r"\Games\Counter-Strike 1.6\cstrike",
+               r"\Counter-Strike 1.6\cstrike",
+               r"\Program Files (x86)\Counter-Strike 1.6\cstrike",
+               r"\Program Files\Counter-Strike 1.6\cstrike"):
+        CSTRIKE_GUESSES.append(_drive + _p)
+CSTRIKE_GUESSES.append(os.path.expanduser("~/.steam/steam/steamapps/common/Half-Life/cstrike"))
+
+
+def _find_exe(d, name):
+    for c in (os.path.join(d, name + ".exe"), os.path.join(d, name)):
+        if os.path.isfile(c):
+            return c
+    return None
+
+
 class Config:
     def __init__(self, path=None):
         self.path = path
@@ -69,11 +93,28 @@ class Config:
 
     @property
     def tools_dir(self):
-        return self.get("paths", "tools", os.environ.get("XMODGEN_TOOLS", ""))
+        v = self.get("paths", "tools", os.environ.get("XMODGEN_TOOLS", ""))
+        if v:
+            return v
+        # default: the "tools" folder inside the xmod Generator folder (just drop VHLT there)
+        for d in (os.path.join(HOME, "tools"), os.path.join(HOME, "tools", "vhlt")):
+            if _find_exe(d, "hlcsg"):
+                return d
+        if os.path.isdir(os.path.join(HOME, "tools")):
+            for root, dirs, files in os.walk(os.path.join(HOME, "tools")):
+                if any(f.lower() in ("hlcsg.exe", "hlcsg") for f in files):
+                    return root
+        return ""
 
     @property
     def cstrike_dir(self):
-        return self.get("paths", "cstrike", os.environ.get("XMODGEN_CSTRIKE", ""))
+        v = self.get("paths", "cstrike", os.environ.get("XMODGEN_CSTRIKE", ""))
+        if v:
+            return v
+        for c in CSTRIKE_GUESSES:
+            if os.path.isdir(c):
+                return c
+        return ""
 
     @property
     def valve_dir(self):

@@ -12,7 +12,9 @@ const F = 32                                // ground level (top of the floor)
 const GATE_Y = -2200                        // village wall line (south)
 
 map("de_craxor") {
-    .sky = "desert"
+    // our own sky (the stock "desert" sky has red rocks painted in it - they floated above the valley walls)
+    sky("craxor_day", size: 256, top: [45, 95, 185], horizon: [175, 205, 235], ground: [95, 110, 80],
+        sun: [240, 55], sun_color: [255, 245, 220], clouds: 0.45, cloud_color: [255, 255, 255], haze: 0.25, seed: 3)
     .wad = ["halflife.wad", "cstrike.wad"]
     xg_textures()
 

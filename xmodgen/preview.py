@@ -165,11 +165,88 @@ def model_tris(sm, body=0, seq=0, frame=0, skin=0):
     return out
 
 
+def render_first_person(tris, width=640, height=480, fov=90.0, light=(0.4, -0.5, 0.75)):
+    """What a view model (v_) looks like in game: camera at the eye (model origin), looking +X,
+    horizontal field of view `fov` (CS default 90 on a 4:3 screen)."""
+    img = Image(width, height, (0, 0, 0, 255))
+    hor = int(height * 0.55)
+    for y in range(height):                       # simple sky / ground backdrop
+        c = (120, 165, 220) if y < hor else (86, 120, 60)
+        if y < hor:
+            t = y / float(hor)
+            c = (int(90 + 60 * t), int(135 + 50 * t), int(205 + 30 * t))
+        for x in range(width):
+            o = (y * width + x) * 4
+            img.px[o], img.px[o + 1], img.px[o + 2] = c
+    f = (width / 2.0) / math.tan(math.radians(fov) / 2.0)
+    zbuf = array("f", [1e30]) * (width * height)
+    px = img.px
+    L = v_norm(list(light))
+    for t in tris:
+        pts = []
+        ok = True
+        for p in t.p:
+            d = p[0]
+            if d < 1.0:
+                ok = False
+                break
+            pts.append((width / 2.0 - p[1] / d * f, height / 2.0 - p[2] / d * f, d))
+        if not ok:
+            continue
+        (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = pts
+        area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        if area >= 0 or abs(area) < 1e-9:
+            continue
+        n = t.n or v_norm(v_cross(v_sub(t.p[1], t.p[0]), v_sub(t.p[2], t.p[0])))
+        shade = 1.0 if t.lit else 0.45 + 0.55 * max(0.0, v_dot(n, L))
+        bx0, bx1 = max(0, int(min(x0, x1, x2))), min(width - 1, int(max(x0, x1, x2)) + 1)
+        by0, by1 = max(0, int(min(y0, y1, y2))), min(height - 1, int(max(y0, y1, y2)) + 1)
+        inv = 1.0 / area
+        tex, uv = t.tex, t.uv
+        for y in range(by0, by1 + 1):
+            fy = y + 0.5
+            for x in range(bx0, bx1 + 1):
+                fx = x + 0.5
+                w0 = ((x1 - fx) * (y2 - fy) - (x2 - fx) * (y1 - fy)) * inv
+                w1 = ((x2 - fx) * (y0 - fy) - (x0 - fx) * (y2 - fy)) * inv
+                w2 = 1.0 - w0 - w1
+                if w0 < -1e-6 or w1 < -1e-6 or w2 < -1e-6:
+                    continue
+                z = w0 * z0 + w1 * z1 + w2 * z2
+                zi = y * width + x
+                if z >= zbuf[zi]:
+                    continue
+                if tex is not None and uv is not None:
+                    # perspective-correct texture lookup
+                    a0, a1, a2 = w0 / z0, w1 / z1, w2 / z2
+                    s = a0 + a1 + a2
+                    u = (a0 * uv[0][0] + a1 * uv[1][0] + a2 * uv[2][0]) / s
+                    v = (a0 * uv[0][1] + a1 * uv[1][1] + a2 * uv[2][1]) / s
+                    c = tex.get(int(u * tex.w) % tex.w, int(v * tex.h) % tex.h)
+                    if c[3] < 128:
+                        continue
+                    r, g, b = c[0], c[1], c[2]
+                else:
+                    r, g, b = t.color
+                zbuf[zi] = z
+                o = zi * 4
+                px[o] = min(255, int(r * shade))
+                px[o + 1] = min(255, int(g * shade))
+                px[o + 2] = min(255, int(b * shade))
+    return img
+
+
 def preview_model(sm, path, size=360, seq=0, frame=0, body=0, skin=0):
     tris = model_tris(sm, body, seq, frame, skin)
     views = ["iso", "front", "side", "top"]
     imgs = [render(tris, size, size, v) for v in views]
     compose(imgs, 2, [v.upper() for v in views]).save_png(path)
+    base = str(getattr(sm, "name", "") or "").replace("\\", "/").split("/")[-1].lower()
+    if base.startswith("v_"):
+        # extra picture: the view model as seen in game (eye camera, fov 90, 4:3)
+        w = size * 2
+        fp = render_first_person(tris, w, w * 3 // 4)
+        fp.save_png(path[:-4] + "_ingame.png" if path.lower().endswith(".png") else path + "_ingame.png")
 
 
 def _poly_tris(pts):

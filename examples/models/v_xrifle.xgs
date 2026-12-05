@@ -60,7 +60,8 @@ model("v_xrifle") {
                      add(geo.tube([-14, 0, 0], 2.4, 1.6, 9, axis: "x", segments: 12, bevel: 0.4).material("sleeve")) }
 
     attachment("muzzle", bone: "gun", pos: [23.2, 0, 0.3])
-    fx("xg_rifle_flash", attachment: 0, scale: 0.5)
+    game_weapon("weapon_ak47")
+    fx("xg_rifle_flash", attachment: 0, on: "attack", scale: 0.5)
 
     fn hold(f) { hand_pose(f, "right", "trigger"); hand_pose(f, "left", "grip") }
     fn shoot(name) {

@@ -579,6 +579,33 @@ map("t_big") {
     assert not rep.failed, rep.diag.errors
     assert any("auto lightmap budget" in l for l in logs)
 
+
+@test
+def xmod_plugin_and_ingame_preview():
+    src = script("""
+sprite("t_glow", 32, effect: "glow")
+model("v_tplug") {
+    material("steel", "damascus", atlas: "blade")
+    bone("root")
+    bone("gun", pos: [12, -6, -8])
+    bone("gun") { add(geo.rounded_box([0, -1, -1], [10, 1, 1], radius: 0.3).material("steel")) }
+    attachment("tip", bone: "gun", pos: [10, 0, 0])
+    game_weapon("weapon_knife")
+    fx("t_glow", attachment: 0, on: "attack", scale: 0.5)
+    sequence("idle") { }
+}
+""", "v_tplug.xgs")
+    out = os.path.join(TMP, "plug")
+    rep = build(src, out, load_config(None), preview=True, log=lambda s: None)
+    assert not rep.failed, rep.diag.errors
+    lua = open(os.path.join(out, "models", "v_tplug_xmod.lua")).read()
+    assert 'local MODEL   = "models/v_tplug.mdl"' in lua and 'local WEAPON  = "weapon_knife"' in lua
+    assert "pos = { 22.00, -6.00, -8.00 }" in lua and 'on = "attack"' in lua and "sprites/t_glow.spr" in lua
+    assert "ham:item_deploy:" in lua and "xmod.precache.model" in lua and "amx" not in lua.lower()
+    assert lua.count("function") >= 6 and lua.count(" end") >= 10
+    assert os.path.exists(os.path.join(out, "models", "v_tplug_preview_ingame.png"))
+    expect_error('model("x") { game_weapon("knife") }', "weapon class name")
+
 # ---------------------------------------------------------------- examples
 @test
 def examples_build():

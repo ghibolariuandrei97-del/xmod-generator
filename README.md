@@ -49,6 +49,10 @@ jointed fingers, sprites, generated skyboxes, organic terrain and automatic engi
 |:--:|:--:|:--:|
 | ![knife](docs/images/v_xknife_pro.png) | ![rifle](docs/images/v_xrifle.png) | ![valley](docs/images/de_xmod_valley.png) |
 
+| `v_runeblade` as seen in game (`_preview_ingame.png`) | | |
+|:--:|:--:|:--:|
+| ![runeblade](docs/images/v_runeblade_ingame.png) | | |
+
 | generated skybox `xg_dusk` (6 faces) | procedural sprites (`.spr`) | hand poses (`hand_pose(..., "grip")`) |
 |:--:|:--:|:--:|
 | ![sky](docs/images/sky_xg_dusk.png) | ![sprites](docs/images/sprites_fx.png) | ![hand](docs/images/hand_grip.png) |
@@ -75,8 +79,9 @@ What 2.0 adds:
   open / relaxed / grip / fist / point / trigger / pinch / flat or your own per-finger curls.
 - **Smoother animation**: `ease: "spline"` / `interp: "spline"` (Catmull-Rom), `twist_bone()` helper bones.
 - **Sprites**: `sprite()` writes real `.spr` files - glow, flare, muzzle flash, smoke, spark, ring effects,
-  painted frames or PNG/BMP/TGA frames and sprite sheets; `env_sprite()` for maps; `fx()` for models
-  (writes an AMXX helper plugin that shows the sprite at a model attachment).
+  painted frames or PNG/BMP/TGA frames and sprite sheets; `env_sprite()` for maps; `fx()` + `game_weapon()`
+  for models (writes an [xmod](https://github.com/ghibolariuandrei97-del/xmod) plugin that swaps the weapon's
+  view model and shows the sprites at the model's attachments).
 - **Skies**: `sky()` generates the 6 sky TGAs with gradient, sun, clouds, stars, moon and mountains - or
   from your own panorama image - in the exact orientation the engine uses.
 - **Maps**: noisy terrain with automatic cliff / height texturing, `bevel_box`, `rock`, texture lights
@@ -232,7 +237,7 @@ These come from the GoldSrc file formats themselves - no tool can get around the
 - **2048 vertices per body part.** Handled automatically by splitting, but CS still prefers
   weapons around 1000-3000 triangles - huge models cost FPS.
 - **Sprites are not part of a model.** A model can only point at sprites through attachments + events
-  (built-in muzzle flash) or a plugin; `fx()` writes that AMXX plugin for you.
+  (built-in muzzle flash) or a plugin; `fx()` writes that xmod plugin for you.
 - **No displacements / curved brushes in BSP.** Terrain and round things are made of many small brushes.
 - Custom decals need `decals.wad` (shared by every map), and JPEG images cannot be read (use PNG/BMP/TGA).
 

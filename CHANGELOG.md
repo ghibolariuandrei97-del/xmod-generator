@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1 - 2026-12-05
+
+- Model plugins are now **xmod** (Lua) plugins instead of AMX Mod X: `<model>_xmod.lua` precaches the model and
+  sprites, swaps a weapon's view model (`game_weapon("weapon_knife")`) and plays `fx()` sprites
+  (`on: "attack"|"draw"|"loop"|"manual"`); `--install` copies it into `addons/xmod/plugins` and `plugins.ini`.
+- `_preview_ingame.png` for view models: rendered from the eye with fov 90, exactly like in game.
+- New material kind `damascus` (folded steel); `atlas:` option gives a material its own texture page.
+- `geo.sweep(scales:)` accepts fewer values than path points.
+- `v_runeblade` example (Warcraft-style dagger) repositioned for the in-game view; `de_craxor` uses its own sky.
+
 ## 2.0.0 - 2026-12-05 - modern quality
 
 - **Mesh engine** (`geo.*`, `add()`): rounded boxes, beveled cylinders/extrusions, capsules, tubes,

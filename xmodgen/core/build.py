@@ -53,7 +53,7 @@ def all_api_docs():
     for name, (fn, doc) in anatomy_api.API.items():
         out[name] = ("anatomy", doc)
     for name, (fn, doc) in sprite_api.API.items():
-        out[name] = ("map" if name == "env_sprite" else ("mesh" if name == "fx" else "sprite"), doc)
+        out[name] = ("map" if name == "env_sprite" else ("mesh" if name in ("fx", "game_weapon") else "sprite"), doc)
     for name, (fn, doc) in mesh_api.GEO.items():
         out["geo." + name] = ("geo", doc)
     for name in set(model_api.SHAPES) | set(map_api.SHAPES):
@@ -151,6 +151,9 @@ def build(script, out_dir=None, cfg=None, profile=None, compile_bsp=True, instal
     targets = [("model", m) for m in session.models] + [("map", m) for m in session.maps]
     if only:
         targets = [t for t in targets if t[1].name in only]
+    from .sprite_api import _sprite_frames
+    for m in session.models:
+        m._sprite_frames = _sprite_frames(session)
     for kind, obj in targets:
         try:
             if kind == "model":
@@ -211,11 +214,13 @@ def _build_model(mdl, out_dir, cfg, report, check_only, install, preview, log, s
         f.write(data)
     report.outputs.append(("mdl", path))
     log("  wrote %s" % os.path.relpath(path))
-    if getattr(mdl, "fx", None):
-        from .sprite_api import fx_plugin
-        sp = fx_plugin(mdl, os.path.splitext(path)[0] + "_fx.sma")
-        report.outputs.append(("sma", sp))
-        log("  wrote AMXX sprite-fx helper %s" % os.path.relpath(sp))
+    if getattr(mdl, "fx", None) or getattr(mdl, "game_weapon", None):
+        from .sprite_api import xmod_plugin, install_xmod_plugin
+        xp = xmod_plugin(mdl, os.path.splitext(path)[0] + "_xmod.lua", getattr(mdl, "_sprite_frames", None))
+        report.outputs.append(("lua", xp))
+        log("  wrote xmod plugin %s" % os.path.relpath(xp))
+        if install:
+            install_xmod_plugin(cfg, xp, log)
     if smd:
         from ..mdl.smd import export_qc
         qc = export_qc(mdl, os.path.join(out_dir, "src", os.path.splitext(os.path.basename(rel))[0]))

@@ -619,7 +619,7 @@ def do_bake(mdl, name, size, ao, light, fill, c=None):
             r = c.interp.call_value(mat.fn, [list(p), list(n), {"ao": a, "curv": cv}], c.node)
             return parse_color(r)[:3]
     for g, items in groups.items():
-        tname = name if not g else (name[:56] + "_" + "_".join(x[:2] for x in g))
+        tname = name if not g else (name[:48] + "_" + "_".join(x.lstrip("@")[:6] if x.startswith("@") else x[:2] for x in g))
         tris = [bt for bt, _ in items]
         img = run_bake(tris, mats, size, light=light, ao_rays=ao, fill=fill, log=log, custom=custom)
         flags = 0

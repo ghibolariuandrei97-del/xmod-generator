@@ -1,15 +1,20 @@
 // v_runeblade.xgs - "Frostrune" fantasy dagger, Warcraft-style knife view model for CS 1.6
-// Build: START.bat -> 7 (paste) -> name v_runeblade -> 3.   Or: xmodgen build v_runeblade.xgs --preview
-// Replaces the knife: rename the built file to v_knife.mdl (or use it from an AMXX plugin).
+// Build: START.bat -> 7 (paste) -> name v_runeblade -> 3.   Or: xmodgen build v_runeblade.xgs --preview --install
+// In game: the generated v_runeblade_xmod.lua (xmod plugin) swaps your knife for this model - no renaming needed.
 // Sequence order = CS knife: idle, slash1, slash2, draw, stab, stab_miss, midslash1, midslash2 (+ inspect)
 
 sprite("wc_frost_aura", 64, effect: "glow", color: [90, 200, 255], frames: 8)   // sprites/wc_frost_aura.spr
 sprite("wc_frost_spark", 64, effect: "spark", color: [160, 230, 255], frames: 6)
 
 model("v_runeblade") {
+    // where the arm rests on screen (X forward, Y left, Z up from the eye) and the blade tilt
+    let REST_POS = [13, -9, -9.5]
+    let REST_ROT = [0, -12, 22]
+    let KT = -25
+    let KF = 55
     // ---------- materials ----------
-    material("blade", "metal", color: [175, 195, 215], brushed: 0.8, scratches: 0.3, wear: 0.5, shine: 0.6)
-    material("rune", "glow", color: [80, 210, 255])
+    material("blade", "damascus", color: [168, 180, 196], dark: [100, 108, 124], layers: 3.2, warp: 0.8, atlas: "blade")
+    material("rune", "glow", color: [120, 230, 255])
     material("gold", "gold", wear: 0.5)
     material("dark", "gunmetal", color: [40, 44, 56])
     material("wrap", "leather", color: [70, 38, 28], grain: 0.8)
@@ -21,7 +26,7 @@ model("v_runeblade") {
 
     // ---------- arm + hand ----------
     bone("root")
-    bone("arm", pos: [5, -7, -11], rot: [0, -6, 3])
+    bone("arm", pos: REST_POS, rot: REST_ROT)
     bone("arm") {
         add(geo.capsule([-14, 0, 0], [-1, 0, 0], 1.7, radius2: 1.45, segments: 16).material("cloth"))
         // armored bracer: tube + raised rim rings + a rune line
@@ -34,10 +39,10 @@ model("v_runeblade") {
             add(geo.cone([-9 + i * 2.2, 0, 2.15], 0.45, 1.6, segments: 10).material("dark"))
         }
     }
-    hand("right", parent: "arm", pos: [0.3, 0, 0], rot: [90, 0, 0], material: "glove", segments: 8)
+    hand("right", parent: "arm", pos: [0.3, 0, 0], rot: [90, 0, 0], material: "glove", segments: 12)
 
     // ---------- the dagger (held at the hand's grip axis, blade along +Y) ----------
-    bone("knife", parent: "r_hand", pos: [4.4, 0, -1.25])
+    bone("knife", parent: "r_hand", pos: [4.4, 0, -1.25], rot: [0, KF, KT])
     bone("knife") {
         // grip: leather core + spiral gold cord
         add(geo.capsule([0, -2.5, 0], [0, 2.3, 0], 0.62, segments: 14, rings: 2).scale([1, 1, 0.85]).material("wrap"))
@@ -79,20 +84,21 @@ model("v_runeblade") {
 
     attachment("tip", bone: "knife", pos: [0, 13.6, 0])
     attachment("gem", bone: "knife", pos: [0, 2.78, 0.5])
-    fx("wc_frost_aura", attachment: 1, scale: 0.35, loop: true)
-    fx("wc_frost_spark", attachment: 0, scale: 0.4)
+    game_weapon("weapon_knife")                                   // the xmod plugin swaps the knife for this model
+    fx("wc_frost_aura", attachment: 1, on: "loop", scale: 0.3, brightness: 160)
+    fx("wc_frost_spark", attachment: 0, on: "attack", scale: 0.4)
 
-    // ---------- animation helpers ----------
-    let REST_POS = [5, -7, -11]
-    let REST_ROT = [0, -6, 3]
+    // ---------- animation helpers (offsets from the rest pose) ----------
+    fn A(f, dp, dr, e = "smooth") { key(f, "arm", pos: REST_POS + dp, rot: REST_ROT + dr, ease: e) }
+    fn K(f, spin, e = "smooth") { key(f, "knife", rot: [0, KF, KT + spin], ease: e) }
     fn grip(f) { hand_pose(f, "right", "grip") }
-    fn rest(f, e = "smooth") { key(f, "arm", pos: REST_POS, rot: REST_ROT, ease: e); key(f, "knife", rot: [0, 0, 0], ease: e) }
+    fn rest(f, e = "smooth") { A(f, [0, 0, 0], [0, 0, 0], e); K(f, 0, e) }
     fn swing(name, wind, hit, frames) {
         sequence(name, fps: 30) {
             grip(0); rest(0)
-            key(4, "arm", pos: [4, -6, -10], rot: wind, ease: "out")
-            key(8, "arm", pos: [9, -7, -11], rot: hit, ease: "in")
-            key(10, "knife", rot: [0, 0, 8], ease: "out")
+            A(4, [-2, 2, 2], wind, "out")
+            A(8, [4, -2, 0], hit, "in")
+            K(10, 10, "out")
             rest(frames)
             event(5, 5004, "weapons/knife_slash1.wav")
         }
@@ -101,50 +107,38 @@ model("v_runeblade") {
     // ---------- sequences (CS knife order) ----------
     sequence("idle", fps: 10, loop: true, interp: "spline") {
         grip(0)
-        key(0, "arm", pos: REST_POS, rot: REST_ROT)
-        key(15, "arm", pos: [5, -7, -11.35], rot: [1, -8, 4])
-        key(30, "arm", pos: [5.2, -7, -11.1], rot: [0, -5, 2])
-        key(45, "arm", pos: REST_POS, rot: REST_ROT)
-        key(0, "knife", rot: [0, 0, 0]); key(22, "knife", rot: [0, 2, 1]); key(45, "knife", rot: [0, 0, 0])
+        A(0, [0, 0, 0], [0, 0, 0]); A(15, [0, 0, -0.4], [1, -2, 1]); A(30, [0.2, 0, -0.1], [0, 1, -1]); A(45, [0, 0, 0], [0, 0, 0])
+        K(0, 0); K(22, 2); K(45, 0)
     }
-    swing("slash1", [-20, 10, -35], [-10, -28, 55], 20)
-    swing("slash2", [20, 10, 35], [12, -28, -50], 20)
+    swing("slash1", [-20, 10, -35], [-10, -25, 55], 20)
+    swing("slash2", [20, 10, 35], [12, -25, -50], 20)
     sequence("draw", fps: 30) {
-        // arm rises while the dagger spins one full turn in the hand, fingers catch it
+        // the arm rises while the dagger spins one full turn, the fingers catch it
         hand_pose(0, "right", "open"); hand_pose(10, "right", "open"); hand_pose(14, "right", "grip", ease: "out")
-        key(0, "arm", pos: [1, -7, -28], rot: [0, 50, 0])
-        key(14, "arm", pos: REST_POS, rot: REST_ROT, ease: "out")
-        key(0, "knife", rot: [0, 0, -360])
-        key(5, "knife", rot: [0, 0, -240], ease: "linear")
-        key(10, "knife", rot: [0, 0, -100], ease: "linear")
-        key(15, "knife", rot: [0, 0, 6], ease: "out")
-        key(20, "knife", rot: [0, 0, 0], ease: "smooth")
+        A(0, [-4, 0, -14], [0, 50, 0]); A(14, [0, 0, 0], [0, 0, 0], "out")
+        K(0, -360); K(5, -240, "linear"); K(10, -100, "linear"); K(15, 6, "out"); K(20, 0)
         event(1, 5004, "weapons/knife_deploy1.wav")
     }
     sequence("stab", fps: 30) {
         grip(0); rest(0)
-        key(8, "arm", pos: [0, -7, -9], rot: [0, -14, 3], ease: "out")
-        key(10, "knife", rot: [0, 0, -20], ease: "out")
-        key(14, "arm", pos: [16, -6, -9], rot: [0, -18, 3], ease: "in")
-        key(15, "knife", rot: [0, 0, 0], ease: "in")
+        A(8, [-5, 0, 2], [0, -8, 0], "out"); K(10, -20, "out")
+        A(14, [9, 1, 3], [0, -14, 0], "in"); K(15, 0, "in")
         rest(28)
         event(12, 5004, "weapons/knife_stab.wav")
     }
     sequence("stab_miss", fps: 30) {
         grip(0); rest(0)
-        key(10, "arm", pos: [16, -6, -9], rot: [0, -12, 3], ease: "in")
+        A(10, [9, 1, 3], [0, -8, 0], "in")
         rest(24)
     }
-    swing("midslash1", [-15, 5, -30], [-8, -22, 45], 22)
-    swing("midslash2", [15, 5, 30], [8, -22, -42], 22)
+    swing("midslash1", [-15, 5, -30], [-8, -20, 45], 22)
+    swing("midslash2", [15, 5, 30], [8, -20, -42], 22)
     sequence("inspect", fps: 30) {
-        // bonus: turn the wrist to admire the runes, flip, catch (for plugins)
+        // bonus: turn the wrist to admire the runes, flip the dagger, catch it (play it from a plugin)
         grip(0); rest(0)
-        key(15, "arm", pos: [7, -4, -9], rot: [70, -20, 15], ease: "smooth")
-        key(45, "arm", pos: [7, -4, -9], rot: [75, -18, 12])
+        A(15, [-4, 4, 6], [70, 8, 5]); A(45, [-4, 4, 6], [75, 10, 2], "linear")
         hand_pose(46, "right", "grip"); hand_pose(50, "right", "open"); hand_pose(64, "right", "grip", ease: "out")
-        key(48, "knife", rot: [0, 0, 0]); key(58, "knife", rot: [0, 0, 360], ease: "linear"); key(66, "knife", rot: [0, 0, 360], ease: "smooth")
-        key(66, "arm", pos: REST_POS, rot: REST_ROT, ease: "smooth")
-        key(80, "knife", rot: [0, 0, 360])
+        K(48, 0); K(58, 360, "linear"); K(66, 360)
+        A(66, [0, 0, 0], [0, 0, 0]); K(80, 360)
     }
 }

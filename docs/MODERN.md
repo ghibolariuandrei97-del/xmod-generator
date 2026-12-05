@@ -51,8 +51,11 @@ sprite("xg_glow", 64, effect: "glow", color: [255, 160, 60], frames: 6)      // 
 sky("xg_dusk", size: 256, horizon: [250, 150, 90], sun: [40, 6], clouds: 0.5, mountains: 0.8)
 ```
 
-Maps use sprites with `env_sprite(origin, "sprites/xg_glow.spr")`; models with `fx("xg_glow", attachment: 0)`
-(an AMXX helper plugin is written next to the model).
+Maps use sprites with `env_sprite(origin, "sprites/xg_glow.spr")`; models with `fx("xg_glow", attachment: 0, on: "attack")`
+and `game_weapon("weapon_knife")` - the build writes `<model>_xmod.lua`, an xmod plugin that swaps the weapon's
+view model and shows the sprites (`--install` puts it into `addons/xmod/plugins`).
+
+For view models also look at `<model>_preview_ingame.png`: it shows the model exactly as the player sees it.
 
 ## 6. Organic maps
 

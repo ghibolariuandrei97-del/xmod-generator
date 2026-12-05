@@ -182,7 +182,8 @@
 
 - `add` - add(mesh, tex: "texture" or material:, bone:, uv_scale: 1) - put a mesh into the model
 - `bake` - bake("atlas_name", size: 512, ao: 24, light: [0.35,0.3,0.88], fill: 0.62) - unwrap + paint all material() surfaces into textures
-- `fx` - fx("sprites/x.spr", attachment: 0, scale: 0.4, mode: "additive", sequence: "shoot", frame: 0) - declare a sprite effect for a model (writes an AMXX helper plugin)
+- `fx` - fx("sprites/x.spr", attachment: 0, on: "attack"|"draw"|"loop"|"manual", scale: 0.4, brightness: 220) - sprite effect at a model attachment, played by the generated xmod plugin
+- `game_weapon` - game_weapon("weapon_knife") - the generated xmod plugin shows this model instead of that weapon's view model (no renaming files)
 - `material` - material("name", "metal"|"painted"|"wood"|..., color: [r,g,b], ...) - a procedural material for add()/bake()
 
 ## Mesh constructors (geo.*)
@@ -248,6 +249,7 @@
 - `chrome` - color: [200, 205, 215], brushed: 0.1, scratches: 0.1, wear: 0.2, shine: 0.9, dir: x
 - `concrete` - color: [140, 138, 132], dark: [110, 108, 104], scale: 0.1, cracks: 0.2
 - `copper` - color: [184, 115, 70], brushed: 0.3, scratches: 0.3, wear: 0.5, shine: 0.5, dir: x
+- `damascus` - color: [150, 156, 166], dark: [62, 66, 76], layers: 1.0, warp: 1.0, shine: 0.5, wear: 0.5, dir: y
 - `fabric` - color: [70, 80, 60], density: 2.5, relief: 0.4
 - `glove` - color: [38, 38, 40], grain: 0.5, wear: 0.3, scale: 1.0
 - `glow` - color: [90, 200, 255], glow: True, pulse: 0.0

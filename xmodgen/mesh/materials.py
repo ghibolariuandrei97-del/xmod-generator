@@ -135,11 +135,15 @@ class Material:
             self.flags.append("fullbright")
 
     def group(self):
-        return tuple(sorted(f for f in self.flags if f in ("fullbright", "chrome", "masked", "additive")))
+        g = sorted(f for f in self.flags if f in ("fullbright", "chrome", "masked", "additive"))
+        if self.p.get("atlas"):
+            g.append("@" + str(self.p["atlas"]))       # own texture page = more pixels for this part
+        return tuple(g)
 
 
 DEFAULTS = {
     "solid": {"color": (160, 160, 160)},
+    "damascus": {"color": (150, 156, 166), "dark": (62, 66, 76), "layers": 1.0, "warp": 1.0, "shine": 0.5, "wear": 0.5, "dir": "y"},
     "metal": {"color": (150, 155, 165), "brushed": 0.5, "scratches": 0.4, "wear": 0.6, "shine": 0.35, "dir": "x"},
     "painted": {"color": (70, 80, 60), "metal": (170, 170, 175), "wear": 0.5, "chips": 0.4, "dirt": 0.4},
     "gunmetal": {"color": (55, 58, 64), "brushed": 0.25, "scratches": 0.3, "wear": 0.8, "shine": 0.45, "dir": "x"},
@@ -199,6 +203,19 @@ def evaluate(mat, p, n, ao, curv, light, interp=None, ctx=None):
             if s1 > 0.995 - 0.004 * sc and noise3(u * 0.6, v * 0.6, 1.0, seed + 5) > 0.55:
                 c = _scale(c, 1.35)
         c = _mix(c, _scale(base, 1.6), edge * q.get("wear", 0.6) * 0.6)
+    elif k == "damascus":
+        # folded steel: layered bands, twisted by two levels of noise so they flow and swirl
+        sw = q.get("warp", 1.0)
+        w1 = fbm3(p[0] * 0.22, p[1] * 0.22, p[2] * 0.22, 3, seed) - 0.5
+        w2 = fbm3(p[0] * 0.7 + w1 * 2, p[1] * 0.7, p[2] * 0.7, 2, seed + 11) - 0.5
+        w = (p[0] * 0.9 + p[1] * 0.55 + p[2] * 0.75) * 0.45 + (w1 * 5.0 + w2 * 1.6) * sw
+        band = 0.5 + 0.5 * math.sin(w * 6.2832 * q.get("layers", 1.0))
+        band = _smooth(0.2, 0.8, band)
+        c = _mix(_col(q.get("dark", (62, 66, 76))), base, band)
+        refl = 0.85 + 0.35 * n[2] * q.get("shine", 0.5) + 0.3 * q.get("shine", 0.5) * math.exp(-(n[2] * 4) ** 2)
+        c = _scale(c, refl)
+        relief = (band - 0.5) * 0.25
+        c = _mix(c, _scale(base, 1.55), edge * q.get("wear", 0.5) * 0.9)     # polished cutting edges
     elif k == "painted":
         paint = base
         metal = _col(q.get("metal", (170, 170, 175)))

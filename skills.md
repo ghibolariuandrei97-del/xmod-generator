@@ -47,13 +47,15 @@ built, validated like the engine would load it, and written to `build/` next to 
 
 | output | path |
 |--------|------|
-| models | `build/models/<name>.mdl` (+ `_preview.png`, `_fx.sma` if the model uses `fx()`) |
+| models | `build/models/<name>.mdl` (+ `_preview.png`, `_preview_ingame.png` for v_ models, `_xmod.lua` if the model uses `fx()` / `game_weapon()`) |
 | maps | `build/maps/<name>.bsp` (+ `.map`, `.wad`, `_preview.png`) - compiled by the built-in compiler |
 | sprites | `build/sprites/<name>.spr` (+ `_preview.png`) |
 | skies | `build/gfx/env/<name>rt/bk/lf/ft/up/dn.tga` (+ `<name>_preview.png`) |
 
 `--install` copies everything into the Counter-Strike folder (`cstrike/models`, `maps`, `sprites`,
-`gfx/env`). Pure Python 3.8+, no other tools needed (VHLT is used automatically if placed in `tools/`).
+`gfx/env`) and installs generated **xmod** plugins (`addons/xmod/plugins` + `configs/plugins.ini`).
+xmod is Andrew's Lua scripting platform for Metamod (https://github.com/ghibolariuandrei97-del/xmod);
+xmod Generator writes xmod plugins, never AMX Mod X plugins. Pure Python 3.8+, no other tools needed (VHLT is used automatically if placed in `tools/`).
 
 ---
 
@@ -237,8 +239,12 @@ sequence("name", fps: 30, frames: n, loop: false, interp: "spline", activity: "A
 `sequence("run", smd: "run.smd")`, `--smd` writes SMD/QC/BMP for Valve's studiomdl.
 
 ### 6.5 Model conventions
-- **v_ view model**: origin = the player's eye, X forward. Visible area roughly X 5..35, Y +6..-14
-  (right hand side is -Y), Z -2..-20. Arms enter from below/behind the camera.
+- **v_ view model**: origin = the player's eye, X forward, CS field of view 90 degrees. Keep the held object
+  **10-20 units in front of the eye**, 6-10 to the right (Y -6..-10), 8-12 below (Z -8..-12); closer than
+  ~10 units fills the screen. Arms enter from the lower right. Turn blades so their **flat side faces the
+  camera** (rotate the knife bone around its long axis), otherwise you only see the thin edge.
+  **Always check `build/models/<name>_preview_ingame.png`** - it renders exactly what the player sees
+  (eye camera, fov 90, 4:3) and catches "too close / too far / edge-on" before testing in game.
 - **w_ world model**: lying on the floor, origin on the ground. **p_**: held by the player model.
 - Muzzle `attachment()` exactly at the barrel tip, it is where 5001 flashes appear.
 
@@ -316,6 +322,7 @@ material("name", fn(p, n, info) { return [r, g, b] })       custom: p position, 
 | kind | options (defaults) | use |
 |------|--------------------|-----|
 | `metal` | color, brushed 0.5, scratches 0.4, wear 0.6, shine 0.35, dir "x" | blades, steel parts |
+| `damascus` | color (light layers), dark (dark layers), layers 1, warp 1, shine 0.5, wear 0.5 | folded-steel blades - looks expensive, never plain |
 | `gunmetal` | dark blued steel, wear 0.8 | receivers, slides |
 | `chrome`, `gold`, `brass`, `copper` | metals with stronger reflections | trim, shells, jewelry |
 | `painted` | color, metal (bare color under chips), wear 0.5, chips 0.4, dirt 0.4 | painted metal, vehicles |
@@ -335,7 +342,9 @@ material("name", fn(p, n, info) { return [r, g, b] })       custom: p position, 
 Every material automatically gets: ambient occlusion (dark creases), edge wear (bright worn edges or paint
 chips on convex edges), cavity dirt, fake reflection and light gradient, fine relief noise. Options
 `wear`, `scratches`, `dirt`, `chips` go 0..1. `flags: ["fullbright"|"chrome"|"masked"|"additive"]` puts the
-material into its own texture page with that GoldSrc flag.
+material into its own texture page with that GoldSrc flag. `atlas: "blade"` gives the material (all materials
+with the same atlas name) **its own texture page** - use it for the hero part close to the camera (blade, sight)
+so it gets 3-4x more pixels.
 
 ### 7.4 Baking
 Materials are baked automatically at the end of `model()` into one 512x512 atlas (UVs are unwrapped and
@@ -397,10 +406,20 @@ sprite("name", w, h, type: "parallel", format: "additive",
 - `type`: `parallel` (faces the camera - default), `parallel_upright` (only turns around Z - torches, trees),
   `facing_upright`, `oriented` (uses entity angles - flat decals, rings on the ground), `parallel_oriented`.
 - Effects with `frames: N` animate (glow pulses, ring grows, sparks fly out, muzzle varies, smoke churns).
-- **Using sprites**: maps: `env_sprite(origin, "sprites/name.spr", scale: 0.5, mode: "additive", color:,
-  framerate: 10)`. Models: `fx("sprites/name.spr", attachment: 0, scale: 0.5)` records the effect and the
-  build writes `<model>_fx.sma`, an AMXX helper that precaches the sprite and shows it (TE_SPRITE) at the
-  attachment of the entity's model. Plugins can also use any built sprite directly (`precache_model`).
+- **Using sprites in maps**: `env_sprite(origin, "sprites/name.spr", scale: 0.5, mode: "additive", color:, framerate: 10)`.
+- **Using sprites on models** (the `.mdl` format cannot contain sprites, so a server plugin shows them):
+
+```text
+game_weapon("weapon_knife")                     inside model(): the plugin swaps that weapon's view model for this model
+fx("sprites/name.spr", attachment: 0, on: "attack"|"draw"|"loop"|"manual", scale: 0.4, brightness: 220)
+```
+
+  The build writes `<model>_xmod.lua`, an **xmod** plugin (Lua, Metamod) that precaches the model and sprites,
+  sets the player's view model when the weapon is drawn (`ham:item_deploy`), and shows each sprite with
+  TE_SPRITE: `attack` on primary/secondary attack, `draw` when drawn, `loop` repeatedly while held,
+  `manual` only via `xmod.call("<model>_xmod.fx", id, "manual")` from other plugins. For `v_` models the
+  sprite is placed at the attachment's rest-pose point in eye space and sent only to the holder (others never
+  see a view model). `--install` copies the plugin and adds it to `addons/xmod/configs/plugins.ini`.
 - A custom **weapon muzzle flash for every gun** = build your sprite and install it as
   `sprites/muzzleflash1.spr` (2, 3); event 5001 option picks which one.
 
@@ -545,7 +564,8 @@ XG_GRASS XG_TILE XG_WOOD XG_METAL XG_RUST XG_CRATE XG_GRATE XG_HAZARD XG_DOOR XG
 | 2048 vertices per body part | engine array size | **automatic split** into extra body parts |
 | ~3000-9000 triangles sensible per view model | 2003-era renderer, CPU skinning | budget, fewer segments on small parts |
 | 128 bones, 32 body parts, 4 usable attachments | engine limits | hands use 16 bones each |
-| sprites cannot be embedded in a model | `.mdl` has no sprite chunk | attachments + 5001 events (muzzleflashN.spr), `fx()` AMXX helper, `env_sprite` in maps |
+| sprites cannot be embedded in a model | `.mdl` has no sprite chunk | attachments + 5001 events (muzzleflashN.spr), `fx()` + generated xmod plugin, `env_sprite` in maps |
+| server cannot read a view model's animated attachments | v_ models exist only on the client | the xmod plugin uses the rest-pose point in eye space (close, not frame-exact) |
 | no displacement / curved surfaces in BSP | BSP is convex brushes only | terrain made of prisms, cylinders/arches as brush sets |
 | ~1M lightmap pixels per map, no bounce light, no VIS in the built-in compiler | GoldSrc lightmap pages; xbsp is new | automatic budget fix; ambient light; keep maps compact or use VHLT |
 | custom decals | they live in `decals.wad` shared by all maps | use `{TEXTURE` on thin brushes / `env_sprite` instead |
@@ -704,7 +724,8 @@ model("v_xrifle") {
                      add(geo.tube([-14, 0, 0], 2.4, 1.6, 9, axis: "x", segments: 12, bevel: 0.4).material("sleeve")) }
 
     attachment("muzzle", bone: "gun", pos: [23.2, 0, 0.3])
-    fx("xg_rifle_flash", attachment: 0, scale: 0.5)          // writes build/models/v_xrifle_fx.sma
+    game_weapon("weapon_ak47")                                // generated xmod plugin shows this model for the AK-47
+    fx("xg_rifle_flash", attachment: 0, on: "attack", scale: 0.5)   // writes build/models/v_xrifle_xmod.lua
 
     fn hold(f) { hand_pose(f, "right", "trigger"); hand_pose(f, "left", "grip") }
     fn shoot(name) {
@@ -825,7 +846,8 @@ sky("xg_night", size: 256, top: [5, 8, 25], horizon: [40, 50, 90], ground: [10, 
 - [ ] vectors have 3 numbers (2 for 2D outlines); outlines joined with `concat`
 - [ ] meshes are `add()`ed and have a `.material()` (declared with `material()`) or `tex:`
 - [ ] models: bones parent-first, hands posed in every sequence, CS sequence order for `v_` models,
-      attachment at the muzzle, triangle count reasonable
+      attachment at the muzzle, triangle count reasonable, v_ object 10-20 units in front of the eye
+- [ ] plugins are **xmod** (Lua) plugins - never AMX Mod X
 - [ ] maps: sealed shell, spawns above the ground, lights / sun + SKY, buy zones and bomb sites for de_
 - [ ] sprites at top level; sky sizes 64/128/256/512; sky sun matches `sun()`
 - [ ] only functions and options from this file; say clearly when something is impossible (section 15)

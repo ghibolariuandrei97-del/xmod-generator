@@ -44,7 +44,7 @@ def ease(t, kind):
 
 
 def sample_track(keys, frame, attr, default):
-    """keys: sorted list of Key with attr set."""
+    """keys: sorted list of Key with attr set. ease 'spline' = Catmull-Rom through the neighbour keys."""
     if not keys:
         return default
     if frame <= keys[0].frame:
@@ -56,8 +56,14 @@ def sample_track(keys, frame, attr, default):
         if a.frame <= frame <= b.frame:
             span = b.frame - a.frame
             t = 0.0 if span == 0 else (frame - a.frame) / float(span)
-            t = ease(t, b.ease)
             va, vb = getattr(a, attr), getattr(b, attr)
+            if b.ease == "spline":
+                p0 = getattr(keys[i - 1], attr) if i > 0 else va
+                p3 = getattr(keys[i + 2], attr) if i + 2 < len(keys) else vb
+                t2, t3 = t * t, t * t * t
+                return [0.5 * (2 * va[k] + (-p0[k] + vb[k]) * t + (2 * p0[k] - 5 * va[k] + 4 * vb[k] - p3[k]) * t2
+                               + (-p0[k] + 3 * va[k] - 3 * vb[k] + p3[k]) * t3) for k in range(3)]
+            t = ease(t, b.ease)
             return [va[k] + (vb[k] - va[k]) * t for k in range(3)]
     return getattr(keys[-1], attr)
 
@@ -103,6 +109,11 @@ def evaluate_sequence(mdl, seq):
                     pos = sample_track(pk, f, "pos", pos)
                     rot = sample_track(rk, f, "rot", rot)
                 row.append((list(pos), list(rot)))
+            for (hi, src, amount) in getattr(mdl, "helpers", ()):
+                sb = mdl.bones[src]
+                srot = row[src][1]
+                hb = mdl.bones[hi]
+                row[hi] = (list(row[hi][0]), [hb.rot[k] + (srot[k] - sb.rot[k]) * amount for k in range(3)])
             frames.append(row)
         out.append(frames)
     return nframes, out
@@ -177,10 +188,60 @@ def prepare_texture(tex, warnings):
     return w, h, idx, pal
 
 
+def _vkey(v):
+    p = v.pos
+    return (round(p[0], 4), round(p[1], 4), round(p[2], 4), v.bone)
+
+
+def auto_split(mdl, limit=2000):
+    """GoldSrc allows 2048 vertices per submodel. Big single-choice body parts are split into
+    extra body parts automatically (each is drawn, so the model looks the same)."""
+    new_parts = []
+    for bp in mdl.bodyparts:
+        for sm in bp.submodels:
+            keys = set()
+            for mesh in sm.meshes.values():
+                for t in mesh.tris:
+                    for v in t:
+                        keys.add(_vkey(v))
+            if len(keys) <= M.MAXSTUDIOVERTS:
+                continue
+            if len(bp.submodels) > 1:
+                raise MDLWriteError("submodel '%s' of body group '%s' has %d vertices (max %d per submodel); split body groups "
+                                    "can't be split automatically - use fewer segments or simpler shapes in that group"
+                                    % (sm.name, bp.name, len(keys), M.MAXSTUDIOVERTS))
+            chunks = []
+            cur = M.SubModel(sm.name)
+            cur_keys = set()
+            for tname, mesh in sm.meshes.items():
+                for t in mesh.tris:
+                    tk = [_vkey(v) for v in t]
+                    extra = sum(1 for k in tk if k not in cur_keys)
+                    if len(cur_keys) + extra > limit:
+                        chunks.append(cur)
+                        cur = M.SubModel(sm.name)
+                        cur_keys = set()
+                    cur.mesh_for(tname).tris.append(t)
+                    cur_keys.update(tk)
+            chunks.append(cur)
+            sm.meshes = chunks[0].meshes
+            for i, ch in enumerate(chunks[1:]):
+                part = M.BodyPart("%s_part%d" % (bp.name, i + 2))
+                ch.name = "%s_%d" % (sm.name, i + 2)
+                part.submodels.append(ch)
+                new_parts.append(part)
+            mdl.warnings.append("note: '%s' had %d vertices - split automatically into %d parts (GoldSrc max 2048 per part)"
+                                % (bp.name, len(keys), len(chunks)))
+    mdl.bodyparts.extend(new_parts)
+    if len(mdl.bodyparts) > M.MAXSTUDIOBODYPARTS:
+        raise MDLWriteError("model is too big: %d parts needed (GoldSrc max 32 x 2048 vertices)" % len(mdl.bodyparts))
+
+
 def write_mdl(mdl):
     """Compile ModelData -> (bytes, stats). Raises MDLWriteError on fatal problems."""
     warnings = mdl.warnings
     mdl.ensure_root_bone()
+    auto_split(mdl)
     bones = mdl.bones
     nb = len(bones)
     if nb > M.MAXSTUDIOBONES:

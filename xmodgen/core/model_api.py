@@ -356,6 +356,9 @@ def model_fn(c):
         mdl.output = str(c.opt("output"))
     ctx = ModelCtx(mdl)
     s.run_in(ctx, c)
+    if getattr(mdl, "bake_pending", None):
+        from .mesh_api import do_bake
+        do_bake(mdl, mdl.name.split("/")[-1][:50] + "_tex", int(c.opt("bake_size", 512)), 24, [0.35, 0.3, 0.88], 0.62, c)
     s.models.append(mdl)
     return name
 
@@ -530,6 +533,8 @@ def sequence_fn(c):
     if c.opt("frames") is not None:
         seq.frames = int(c.opt("frames"))
     seq.loop = truthy(c.opt("loop", False))
+    if c.opt("interp") is not None:
+        seq.interp = str(c.opt("interp"))
     if c.opt("activity") is not None:
         seq.activity = _activity(c.opt("activity"), c.node)
         seq.actweight = int(c.opt("actweight", 1))
@@ -590,8 +595,10 @@ def key_fn(c):
         if rot is not None:
             rot = [b.rot[k] + to_vec(rot, 3, c, "rot")[k] for k in range(3)]
     ease = str(c.opt("ease", "linear"))
-    if ease not in ("linear", "smooth", "step", "in", "out"):
-        raise c.error("ease must be linear, smooth, step, in or out")
+    if ease == "linear" and "ease" not in c.kwargs and getattr(sq.obj, "interp", None):
+        ease = sq.obj.interp
+    if ease not in ("linear", "smooth", "step", "in", "out", "spline"):
+        raise c.error("ease must be linear, smooth, step, in, out or spline")
     bl = s.attr("blend", 0)
     seq = sq.obj
     k = M.Key(frame, to_vec(pos, 3, c, "pos") if pos is not None else None,

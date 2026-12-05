@@ -9,7 +9,7 @@ from ..lang.stdlib import LIB, CONSTANTS
 from ..lang.errors import XGSError, Diagnostics
 from ..lang.nodes import Builtin
 from .session import Session
-from . import texture_api, model_api, map_api, transform_api
+from . import texture_api, model_api, map_api, transform_api, mesh_api, anatomy_api, sprite_api
 from .config import Config, find_config
 from .. import __version__
 
@@ -48,6 +48,14 @@ def all_api_docs():
         out[name] = ("model", doc)
     for name, (fn, doc) in map_api.API.items():
         out[name] = ("map", doc)
+    for name, (fn, doc) in mesh_api.API.items():
+        out[name] = ("mesh", doc)
+    for name, (fn, doc) in anatomy_api.API.items():
+        out[name] = ("anatomy", doc)
+    for name, (fn, doc) in sprite_api.API.items():
+        out[name] = ("map" if name == "env_sprite" else ("mesh" if name == "fx" else "sprite"), doc)
+    for name, (fn, doc) in mesh_api.GEO.items():
+        out["geo." + name] = ("geo", doc)
     for name in set(model_api.SHAPES) | set(map_api.SHAPES):
         out[name] = ("shape", shape_dispatcher(name)[1])
     return out
@@ -57,8 +65,9 @@ def create_interpreter(session, log=print):
     it = Interpreter(domain=session, search_paths=[LIB_DIR], out=log)
     session.interp = it
     it.register_module(LIB)
-    for mod in (texture_api.API, transform_api.API, model_api.API, map_api.API):
+    for mod in (texture_api.API, transform_api.API, model_api.API, map_api.API, mesh_api.API, anatomy_api.API, sprite_api.API):
         it.register_module(mod)
+    it.globals.declare("geo", mesh_api.GEO_NS, True)
     for name in set(model_api.SHAPES) | set(map_api.SHAPES):
         fn, doc = shape_dispatcher(name)
         it.register(name, fn, doc)
@@ -135,7 +144,9 @@ def build(script, out_dir=None, cfg=None, profile=None, compile_bsp=True, instal
         report.failed = True
         return report
     report.diag.extend(session.diag)
-    if not session.models and not session.maps:
+    if not only and not check_only:
+        sprite_api.build_sprites_and_skies(session, out_dir, cfg, report, install, preview, log)
+    if not session.models and not session.maps and not getattr(session, "sprites", None) and not getattr(session, "skies", None):
         log("note: the script did not declare any model() or map()")
     targets = [("model", m) for m in session.models] + [("map", m) for m in session.maps]
     if only:
@@ -200,6 +211,11 @@ def _build_model(mdl, out_dir, cfg, report, check_only, install, preview, log, s
         f.write(data)
     report.outputs.append(("mdl", path))
     log("  wrote %s" % os.path.relpath(path))
+    if getattr(mdl, "fx", None):
+        from .sprite_api import fx_plugin
+        sp = fx_plugin(mdl, os.path.splitext(path)[0] + "_fx.sma")
+        report.outputs.append(("sma", sp))
+        log("  wrote AMXX sprite-fx helper %s" % os.path.relpath(sp))
     if smd:
         from ..mdl.smd import export_qc
         qc = export_qc(mdl, os.path.join(out_dir, "src", os.path.splitext(os.path.basename(rel))[0]))

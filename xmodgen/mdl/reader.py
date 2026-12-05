@@ -338,8 +338,8 @@ class StudioModel:
         if self.numseqgroups < 1:
             self.diag.error("model has no sequence group")
         tri_total = sum(len(me["tris"]) for bp in self.bodyparts for m in bp["models"] for me in m["meshes"])
-        if tri_total > 6000:
-            self.diag.warn("%d triangles - heavy for CS 1.6 (players ~1000-3000, weapons ~1000-2500)" % tri_total)
+        if tri_total > 10000:
+            self.diag.warn("%d triangles - heavy for CS 1.6 (view models with hands ~3000-9000, world models ~300-1500, players ~3000)" % tri_total)
         return self.diag
 
     def summary(self):

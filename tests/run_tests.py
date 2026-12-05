@@ -404,19 +404,194 @@ map("xb") {
     assert world_faces <= set(b.marksurfaces)
 
 
+
+# ---------------------------------------------------------------- 2.0: mesh engine, sprites, skies
+def _tri_stats(m):
+    from collections import Counter
+    vol = 0.0
+    e = Counter()
+    for fi, (a, b, c), _ in m.triangles():
+        A, B, C = m.verts[a], m.verts[b], m.verts[c]
+        vol += (A[0] * (B[1] * C[2] - B[2] * C[1]) - A[1] * (B[0] * C[2] - B[2] * C[0]) + A[2] * (B[0] * C[1] - B[1] * C[0])) / 6.0
+        for x, y in ((a, b), (b, c), (c, a)):
+            e[(x, y)] += 1
+    open_edges = sum(1 for (x, y) in e if (y, x) not in e)
+    return vol, open_edges
+
+
+@test
+def mesh_primitives_closed():
+    from xmodgen.mesh import build as B
+    shapes = [B.rounded_box([-2, -1, 0], [2, 1, 3], radius=0.4, segments=3),
+              B.cylinder([0, 0, 0], 1, 3, segments=24, bevel=0.2),
+              B.capsule([0, 0, 0], [0, 0, 4], 1, segments=16),
+              B.torus([0, 0, 0], 3, 0.6),
+              B.tube([0, 0, 0], 2, 1, 3, segments=20, bevel=0.2),
+              B.sweep(B.circle2d(0.3, 8), B.catmull_rom([[0, 0, 0], [2, 1, 1], [4, 0, 2]], 6)),
+              B.extrude(B.rounded_rect2d(3, 2, 0.5), 1, bevel=0.2)]
+    for i, m in enumerate(shapes):
+        vol, open_edges = _tri_stats(m)
+        assert open_edges == 0, (i, open_edges)
+        assert vol > 0, (i, vol)          # outward winding
+    sub = shapes[0].subdivided(1, 40)
+    assert _tri_stats(sub)[1] == 0
+
+
+@test
+def mesh_boolean_volumes():
+    from xmodgen.mesh import build as B, csg
+    a = B.box([-2, -2, -2], [2, 2, 2])
+    b = B.cylinder([0, 0, -3], 1, 6, segments=24)
+    va = _tri_stats(a)[0]
+    vs = _tri_stats(csg.subtract(a, b))[0]
+    vi = _tri_stats(csg.intersect(a, b))[0]
+    assert abs(va - (vs + vi)) < 1e-6
+    assert abs(vi - 4 * 12 * math.sin(math.pi / 12)) < 0.05
+    # far geometry is not fragmented
+    t = B.tube([0, 0, 0], 1.15, 0.55, 9, segments=24, axis="x")
+    n0 = sum(1 for _ in t.triangles())
+    far = csg.subtract(t, B.box([20, 20, 20], [21, 21, 21]))
+    assert sum(1 for _ in far.triangles()) == n0
+
+
+@test
+def model_mesh_bake_and_split():
+    s, out = run("""
+model("w_meshy") {
+    material("steel", "metal")
+    material("paint", "painted", color: [80, 90, 60])
+    add((geo.rounded_box([-8, -6, 0], [8, 6, 10], radius: 1.5) - geo.cylinder([0, 0, -1], 3, 12)).material("paint"))
+    add(geo.sphere([0, 0, 14], 4, segments: 64, rings: 40).material("steel"))
+    sequence("idle") { }
+}
+""")
+    mdl = s.models[0]
+    data, stats = write_mdl(mdl)
+    sm = StudioModel(data, "w_meshy")
+    assert not sm.validate().errors
+    assert stats["textures"] == 1                   # one baked atlas, no stray default texture
+    assert stats["vertices"] > 2048 and any("split automatically" in w for w in mdl.warnings)
+
+
+@test
+def hands_and_poses():
+    s, out = run("""
+model("v_hands") {
+    bone("root")
+    hand("right")
+    hand("left", pos: [0, 10, 0])
+    sequence("grip", interp: "spline") { hand_pose(0, "right", "open"); hand_pose(10, "right", "grip"); hand_pose(0, "left", "fist") }
+}
+""")
+    mdl = s.models[0]
+    assert len(mdl.bones) == 1 + 16 * 2
+    data, stats = write_mdl(mdl)
+    assert not StudioModel(data, "v").validate().errors
+    expect_error('model("x") { bone("root") ; sequence("a") { hand_pose(0, "right", "grip") } }', "no right hand")
+    expect_error('model("x") { bone("root") ; hand("right") ; sequence("a") { hand_pose(0, "right", "wave") } }', "unknown hand pose")
+
+
+@test
+def sprite_roundtrip():
+    from xmodgen.img import sprite as SP
+    from xmodgen.img.image import Image
+    frames = [SP.fx_glow(32, (255, 120, 40)), SP.fx_ring(32, (90, 200, 255), 0.12, 0.5)]
+    p = os.path.join(TMP, "t.spr")
+    SP.write_spr(p, frames, "parallel", "additive")
+    info = SP.read_spr(p)
+    assert info["format"] == "additive" and info["width"] == 32 and len(info["frames"]) == 2
+    with open(p, "rb") as f:
+        d = f.read()
+    assert d[:4] == b"IDSP" and struct.unpack_from("<i", d, 4)[0] == 2
+    c = info["frames"][0].get(16, 16)
+    assert c[0] > 200                                  # bright core survives quantization
+    img = Image(16, 16, (0, 0, 0, 0))
+    img.set(8, 8, (255, 255, 255, 255))
+    SP.write_spr(p, [img], "oriented", "alphatest")
+    info = SP.read_spr(p)
+    assert info["frames"][0].get(0, 0)[3] == 0 and info["frames"][0].get(8, 8)[3] == 255
+    expect_error('sprite("x", 64, effect: "boom")', "unknown effect")
+
+
+@test
+def sky_faces_seamless():
+    from xmodgen.img import sky as SK
+    # neighbouring cube faces must meet: every edge direction of one face is also on another face's edge
+    def edge_dirs(axis, n=9):
+        out = []
+        for i in range(n):
+            u = -1 + 2.0 * i / (n - 1)
+            for s, t in ((u, -1), (u, 1), (-1, u), (1, u)):
+                out.append(SK.face_dir(axis, s, t))
+        return out
+    alld = {a: edge_dirs(a) for a in range(6)}
+    for a in range(6):
+        for d in alld[a]:
+            hit = any(min(sum((d[k] - e[k]) ** 2 for k in range(3)) for e in alld[b]) < 1e-9 for b in range(6) if b != a)
+            assert hit
+    # +Z is the "up" face and the faces cover all 6 directions
+    assert SK.SUFFIX[SK.TEX_ORDER[4]] == "up" and SK.face_dir(4, 0, 0)[2] > 0.99
+    dirs = [SK.face_dir(a, 0, 0) for a in range(6)]
+    for axis in range(3):
+        assert any(d[axis] > 0.99 for d in dirs) and any(d[axis] < -0.99 for d in dirs)
+    faces = SK.render_faces(SK.SkySpec(sun=(30, 10), clouds=0.4, mountains=0.6), 64)
+    assert sorted(faces) == sorted(SK.SUFFIX)
+
+
+@test
+def map_terrain_bevel_texlight():
+    s, out = run("""
+map("t_terr") {
+    texture("G", 16, 16) { fill([60, 120, 40]) }
+    texture("R", 16, 16) { fill([120, 110, 100]) }
+    texture("L", 16, 16) { fill([255, 255, 220]) }
+    hollow([-600, -600, -300], [600, 600, 600], tex: "SKY")
+    terrain([-512, -512, 0], [1024, 1024], cells: [8, 8], noise: 120, base: -200, tex: "G", cliff: "R", cliff_slope: 0.95)
+    bevel_box([-40, -40, 150], [40, 40, 180], bevel: 8, tex: "L")
+    rock([200, 200, 100], size: 80, seed: 2, tex: "R")
+    texlight("L", brightness: 150)
+    spawn_t([0, 0, 300])
+}
+""")
+    md = s.maps[0]
+    texs = set(f.tex for b in md.world.brushes for f in b.faces)
+    assert "R" in texs and "G" in texs
+    bevel = [b for b in md.world.brushes if any(f.tex == "L" for f in b.faces)][0]
+    assert len(bevel.faces) == 26                   # 6 sides + 12 edge chamfers + 8 corners
+    from xmodgen.bsp.xbsp import expand_texlights
+    n = expand_texlights(md, log=lambda *a: None)
+    assert n >= 1 and any(e.classname == "light" for e in md.entities)
+
+
+@test
+def lightmap_budget_auto():
+    from xmodgen.bsp import xbsp
+    src = script("""
+map("t_big") {
+    texture("F", 16, 16) { fill([128, 128, 128]) }
+    hollow([-4000, -4000, -16], [4000, 4000, 2400], tex: "F")
+    light([0, 0, 400], 900)
+    spawn_t([0, 0, 40])
+}
+""", "t_big.xgs")
+    logs = []
+    rep = build(src, os.path.join(TMP, "big"), load_config(None), log=logs.append)
+    assert not rep.failed, rep.diag.errors
+    assert any("auto lightmap budget" in l for l in logs)
+
 # ---------------------------------------------------------------- examples
 @test
 def examples_build():
     ex = os.path.join(ROOT, "examples")
     n = 0
-    for sub in ("models", "maps"):
+    for sub in ("models", "maps", "fx"):
         for f in sorted(os.listdir(os.path.join(ex, sub))):
             if f.endswith(".xgs"):
                 rep = build(os.path.join(ex, sub, f), os.path.join(TMP, "ex"), load_config(None),
                             compile_bsp=False, log=lambda s: None)
                 assert not rep.failed, (f, rep.diag.errors)
                 n += 1
-    assert n >= 6
+    assert n >= 9
 
 
 def main():

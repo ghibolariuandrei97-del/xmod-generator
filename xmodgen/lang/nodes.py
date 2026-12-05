@@ -276,6 +276,8 @@ def _vec(v):
 
 
 def arith(op, a, b, node):
+    if hasattr(a, "xgs_binop"):
+        return a.xgs_binop(op, b, node)
     try:
         if _num(a) and _num(b):
             if op == "+":

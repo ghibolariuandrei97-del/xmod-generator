@@ -458,7 +458,15 @@ def sweep(shape, path, twist=0.0, scale_end=1.0, caps=True, closed_path=False, s
     N = len(frames)
     for i, (p, t, nrm, bn) in enumerate(frames):
         f = i / float(max(1, N - 1))
-        sc = scales[i] if scales else (1.0 + (scale_end - 1.0) * f)
+        if scales:
+            if len(scales) == len(frames):
+                sc = scales[i]
+            else:                                   # fewer values: spread them evenly along the path
+                q = f * (len(scales) - 1)
+                j = min(int(q), len(scales) - 2) if len(scales) > 1 else 0
+                sc = scales[0] if len(scales) == 1 else scales[j] + (scales[j + 1] - scales[j]) * (q - j)
+        else:
+            sc = 1.0 + (scale_end - 1.0) * f
         ang = math.radians(twist * f)
         ca, sa = math.cos(ang), math.sin(ang)
         ring = []

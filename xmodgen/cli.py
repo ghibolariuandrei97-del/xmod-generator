@@ -497,6 +497,20 @@ def main(argv=None):
     if not getattr(a, "func", None):
         p.print_help()
         return 0
+    for attr in ("script", "file"):
+        path = getattr(a, attr, None)
+        if isinstance(path, str) and not os.path.isfile(path):
+            folder = os.path.dirname(os.path.abspath(path))
+            print("error: file not found: %s" % path)
+            if os.path.isdir(folder):
+                found = sorted(f for f in os.listdir(folder) if f.lower().endswith(os.path.splitext(path)[1].lower() or ".xgs"))
+                if found:
+                    print("files in that folder: " + ", ".join(found))
+                else:
+                    print("that folder has no such files yet")
+            else:
+                print("the folder %s does not exist" % folder)
+            return 1
     try:
         return a.func(a) or 0
     except KeyboardInterrupt:

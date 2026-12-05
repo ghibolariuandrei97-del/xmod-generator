@@ -1,0 +1,40 @@
+// w_xcrate.xgs - a world prop: crate with an opening lid, 3 skins and a body group.
+model("w_xcrate") {
+    fn crate_skin(name, wood, band) {
+        texture(name, 64, 64) {
+            planks(16, color: wood)
+            border(4, band)
+            line(0, 0, 63, 63, band, width: 4)
+            line(63, 0, 0, 63, band, width: 4)
+            rivets(56, 1.5, [170, 170, 175], margin: 4)
+        }
+    }
+    crate_skin("crate", "wood", "darkwood")
+    crate_skin("crate_green", [70, 90, 55], [40, 50, 30])
+    crate_skin("crate_red", [140, 50, 40], [70, 25, 20])
+    texture("label", 32, 16) { fill("white"); text(2, 4, "XMOD", "black") }
+
+    bone("root")
+    bone("lid", pos: [-16, 0, 32])        // hinge on the back edge
+
+    box([-16, -16, 0], [16, 16, 30], tex: "crate")
+    bone("lid") { box([0, -16.5, -2], [32.5, 16.5, 3], tex: "crate") }
+
+    // optional label sticker: pev->body = 0 shows it, 1 hides it
+    body("label") {
+        submodel("on") { plane([16.05, 0, 15], 14, 7, axis: "x", tex: "label") }
+        submodel("off") { }
+    }
+
+    skinfamily({"crate": "crate_green"})
+    skinfamily({"crate": "crate_red"})
+
+    sequence("idle", loop: true) { }
+    sequence("open", fps: 20) {
+        key(0, "lid", rot: [0, 0, 0])
+        key(12, "lid", rot: [0, -105, 0], ease: "out")
+        key(16, "lid", rot: [0, -95, 0], ease: "smooth")
+        event(0, 1004, "doors/doorstop1.wav")
+    }
+    sequence("opened", loop: true) { key(0, "lid", rot: [0, -95, 0]) }
+}

@@ -1,0 +1,17 @@
+// texture_showcase.xgs - a gallery room: every procedural texture from lib/textures.xgs on its own panel.
+import "textures"
+import "prefabs"
+
+map("xg_showcase") {
+    xg_textures()
+    room([-640, -640, 0], [640, 640, 320], floor: "XG_TILE", walls: "XG_CONCRETE", ceiling: "XG_CONCRETE", lamps: 3, brightness: 300)
+    let names = ["XG_BRICK", "XG_BRICK_OLD", "XG_CONCRETE", "XG_PLASTER", "XG_SAND", "XG_DIRT", "XG_GRASS", "XG_TILE",
+                 "XG_WOOD", "XG_METAL", "XG_RUST", "XG_CRATE", "XG_GRATE", "XG_HAZARD"]
+    for i, n in names {
+        let x = -560 + (i % 7) * 160
+        let y = i < 7 ? 560 : -560
+        box([x, y - 16, 48], [x + 128, y + 16, 176], tex: n)
+    }
+    spawn_ct([0, 0, 53])
+    spawn_t([100, 0, 53])
+}

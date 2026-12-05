@@ -1,0 +1,37 @@
+// aim_xmod_crates.xgs - symmetric aim arena. Shows loops, seeded random, mirror() and functions.
+import "textures"
+import "prefabs"
+
+seed(2026)                       // same random layout every build
+
+map("aim_xmod_crates") {
+    .sky = "desert"
+    xg_textures()
+
+    let half = 768
+    room([-half, -half, 0], [half, half, 384], floor: "XG_TILE", walls: "XG_CONCRETE", ceiling: "XG_METAL", lamps: 0)
+
+    // light grid on the ceiling
+    for x in range(-512, 513, 512) {
+        for y in range(-512, 513, 512) { lamp([x, y, 368], 260) }
+    }
+
+    // crates on one half; mirror("x") copies everything to the other side
+    mirror("x") {
+        for i in range(6) {
+            let x = randint(120, 600)
+            let y = randint(-600, 600)
+            let s = choice([48, 56, 64])
+            crate([x, y, 16], size: s)
+            if random() > 0.5 { crate([x, y, 16 + s], size: s / 2 + 8) }
+        }
+        box([300, -24, 16], [332, 24, 112], tex: "XG_HAZARD")
+    }
+    // the same mirrored list for spawns
+    spawn_grid("t", [-650, 0, 53], count: 12, spacing: 48)
+    spawn_grid("ct", [650, 0, 53], count: 12, spacing: 48, angle: 180)
+    for i, item in ["ak47", "m4a1", "awp", "assaultsuit"] {
+        armoury([-200 + i * 130, 0, 32], item: item)
+    }
+    map_params(buying: "none")
+}

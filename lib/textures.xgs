@@ -1,0 +1,37 @@
+// lib/textures.xgs - a ready-made set of procedural textures.
+// Call inside map() or model():   import "textures"   then   xg_textures()
+// Map texture names must be <= 15 characters and sizes multiples of 16.
+
+fn xg_textures(size = 64) {
+    texture("XG_BRICK", size, size)    { bricks(32, 16, color: "brick", mortar_color: "mortar"); noise(6) }
+    texture("XG_BRICK_OLD", size, size){ bricks(32, 16, color: [120, 70, 55]); grime([50, 40, 30], amount: 0.45); noise(8) }
+    texture("XG_CONCRETE", size, size) { fill("concrete"); clouds([120, 118, 112], [160, 158, 150], scale: 4, mix: 0.7); noise(8) }
+    texture("XG_PLASTER", size, size)  { fill([200, 185, 150]); clouds([180, 165, 130], [215, 200, 170], scale: 3, mix: 0.6); noise(5) }
+    texture("XG_SAND", size, size)     { fill("sand"); clouds([180, 155, 105], [210, 185, 135], scale: 5, mix: 0.8); noise(10) }
+    texture("XG_DIRT", size, size)     { fill("dirt"); clouds([80, 62, 40], [120, 95, 65], scale: 6); noise(14) }
+    texture("XG_GRASS", size, size)    { fill("grass"); clouds([50, 90, 30], [90, 130, 50], scale: 8); noise(18, color: true) }
+    texture("XG_TILE", size, size)     { tiles(size / 2, 2, color: [210, 210, 205], grout_color: [90, 90, 90]) }
+    texture("XG_WOOD", size, size)     { planks(16, color: "wood") }
+    texture("XG_METAL", size, size)    { metal("steel"); rivets(size / 2, 2, [150, 150, 160]) }
+    texture("XG_RUST", size, size)     { metal([110, 100, 95]); grime("rust", amount: 0.6, scale: 5); noise(10) }
+    texture("XG_CRATE", size, size)    {
+        planks(size / 4, color: "wood", vertical: true)
+        border(size / 10, "darkwood")
+        line(0, 0, size - 1, size - 1, "darkwood", width: size / 12)
+        line(size - 1, 0, 0, size - 1, "darkwood", width: size / 12)
+    }
+    texture("XG_GRATE", size, size)    { fill([60, 62, 66]); grid(8, [30, 30, 32], width: 2) }
+    texture("XG_HAZARD", size, size)   { stripes(size / 4, "yellow", "black", dir: "diag") }
+    texture("XG_DOOR", size, size * 2) { planks(size / 4, color: [100, 70, 45]); border(3, [60, 40, 25]); circle(size - 10, size, 3, "gold") }
+    texture("XG_LIGHT", 16, 16)        { fill([255, 250, 230]); border(1, [200, 200, 190]) }
+}
+
+// signs with text, e.g. xg_sign("XG_SIGN_A", "A")
+fn xg_sign(name, label, bg = [30, 70, 140], fg = "white") {
+    texture(name, 64, 64) {
+        fill(bg)
+        border(3, fg)
+        let s = 4
+        text((64 - text_width(label, scale: s)) / 2, (64 - 7 * s) / 2, label, fg, scale: s)
+    }
+}

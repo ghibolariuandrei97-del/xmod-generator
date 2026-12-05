@@ -1,0 +1,67 @@
+// v_xknife.xgs - a knife VIEW model (v_) with the CS 1.6 knife sequence order.
+// Counter-Strike plays weapon animations by INDEX, so the order below matters:
+//   0 idle, 1 slash1 (attack1hit), 2 slash2 (attack2hit), 3 draw, 4 stab (hit), 5 stab_miss,
+//   6 midslash1, 7 midslash2
+// Viewmodel space: the origin is the player's eye, X = forward, Y = left, Z = up.
+import "modelkit"
+
+model("v_xknife") {
+    texture("blade", 64, 16) {
+        gradient([215, 220, 228], [140, 145, 155], dir: "v")
+        line(0, 4, 63, 4, [240, 240, 250])
+        scratches(12, [90, 90, 100], length: 10)
+    }
+    texture("handle", 32, 32) { fill([40, 32, 28]); stripes(4, [40, 32, 28], [25, 20, 18], dir: "h"); noise(6) }
+    texture("hand", 64, 64)   { fill([60, 70, 50]); noise(10); rect(0, 40, 64, 24, "skin"); noise(6) }
+
+    bone("root")
+    bone("arm", parent: "root", pos: [6, -9, -14])          // right forearm pivot (elbow)
+    bone("knife", parent: "arm", pos: [1.5, 0, 0.5])        // held in the fist
+
+    // forearm + fist (sleeve + skin)
+    bone("arm") {
+        beam([-14, -2, -6], [0, 0, 0], 4.5, 4.5, tex: "hand")
+        box([-1, -2.3, -2.5], [4, 2.3, 2.5], tex: "hand", uv: [0, 0.65, 1, 1])
+    }
+    // knife: handle + guard + blade
+    bone("knife") {
+        cylinder([-4, 0, 0], 1.0, 5, axis: "x", segments: 8, tex: "handle")
+        box([1, -0.4, -1.8], [1.6, 0.4, 1.8], tex: "handle")
+        // extrude() works in the XY plane - rotate 90 degrees around X so the blade stands upright
+        rotate([90, 0, 0]) { extrude([[1.6, -0.9], [13, -0.3], [15, 0.6], [1.6, 0.9]], -0.18, 0.18, tex: "blade") }
+    }
+
+    fn swing(name, fps, a0, a1, a2, frames) {
+        sequence(name, fps: fps) {
+            key(0, "arm", rot: a0)
+            key(frames * 0.35, "arm", rot: a1, ease: "in")
+            key(frames, "arm", rot: a2, ease: "smooth")
+        }
+    }
+
+    sequence("idle", fps: 12, loop: true) {
+        key(0, "arm", rot: [0, 0, 0], pos: [6, -9, -14])
+        key(20, "arm", rot: [0, -2, 1], pos: [6, -9, -14.4], ease: "smooth")
+        key(40, "arm", rot: [0, 0, 0], pos: [6, -9, -14], ease: "smooth")
+    }
+    swing("slash1", 30, [0, 0, 0], [-10, -20, 40], [0, 0, 0], 18)
+    swing("slash2", 30, [0, 0, 0], [10, -20, -40], [0, 0, 0], 18)
+    sequence("draw", fps: 30) {
+        key(0, "arm", pos: [2, -9, -30], rot: [0, 50, 0])
+        key(14, "arm", pos: [6, -9, -14], rot: [0, 0, 0], ease: "out")
+        event(1, 5004, "weapons/knife_deploy1.wav")
+    }
+    sequence("stab", fps: 30) {
+        key(0, "arm", pos: [6, -9, -14])
+        key(8, "arm", pos: [2, -9, -12], rot: [0, -8, 0], ease: "out")
+        key(14, "arm", pos: [16, -7, -12], rot: [0, -12, 0], ease: "in")
+        key(26, "arm", pos: [6, -9, -14], rot: [0, 0, 0], ease: "smooth")
+    }
+    sequence("stab_miss", fps: 30) {
+        key(0, "arm", pos: [6, -9, -14])
+        key(14, "arm", pos: [18, -7, -12], ease: "in")
+        key(26, "arm", pos: [6, -9, -14], ease: "smooth")
+    }
+    swing("midslash1", 30, [0, 0, 0], [0, -30, 50], [0, 0, 0], 20)
+    swing("midslash2", 30, [0, 0, 0], [0, -30, -50], [0, 0, 0], 20)
+}

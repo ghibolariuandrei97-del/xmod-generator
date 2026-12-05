@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+build/
+/xmodgen.cfg
+*.log
+*.pts
+*.lin

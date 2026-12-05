@@ -1,0 +1,43 @@
+// fy_xmod_pool.xgs - pool day style map: a pool carved from floor blocks, water, ladders, diving board.
+import "textures"
+import "prefabs"
+
+map("fy_xmod_pool") {
+    .sky = "desert"
+    xg_textures()
+    texture("XG_POOLTILE", 64, 64) { tiles(16, 1, color: [90, 170, 210], grout_color: [220, 230, 235]) }
+
+    // outer shell: ground level is z=128, the pool is 128 deep (floor at z=16)
+    hollow([-1024, -768, 0], [1024, 768, 640], thickness: 16, floor: "XG_POOLTILE", walls: "XG_PLASTER", ceiling: "SKY")
+    sun(angles: [-65, 120, 0], brightness: 260, ambient: [70, 70, 80])
+
+    // deck: four blocks around a 768x512 hole
+    group(tex: "XG_TILE") {
+        box([-1008, -752, 16], [1008, -256, 128])
+        box([-1008, 256, 16], [1008, 752, 128])
+        box([-1008, -256, 16], [-384, 256, 128])
+        box([384, -256, 16], [1008, 256, 128])
+    }
+    // the pool walls get the pool tile on the sides that face the water
+    water([-384, -256, 16], [384, 256, 112])
+
+    // ladders out of the pool on both ends
+    ladder([-384, -32, 16], [-368, 32, 128])
+    ladder([368, -32, 16], [384, 32, 128])
+
+    // diving board
+    box([-460, -24, 128], [-300, 24, 136], tex: "XG_WOOD")
+    box([-470, -30, 128], [-440, 30, 160], tex: "XG_METAL")
+
+    // some loungers
+    for x in range(-700, 701, 200) {
+        box([x - 32, 400, 128], [x + 32, 520, 148], tex: "XG_WOOD")
+        box([x - 32, -520, 128], [x + 32, -400, 148], tex: "XG_WOOD")
+    }
+
+    spawn_grid("t", [-700, 0, 165], count: 10, spacing: 48)
+    spawn_grid("ct", [700, 0, 165], count: 10, spacing: 48, angle: 180)
+    armoury([0, 600, 160], item: "awp", count: 2)
+    armoury([0, -600, 160], item: "awp", count: 2)
+    map_params(buying: "none")
+}

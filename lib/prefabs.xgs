@@ -1,0 +1,118 @@
+// lib/prefabs.xgs - reusable map pieces. Use inside map() { ... } after:  import "prefabs"
+// All sizes are in Hammer units (1 unit ~ 1 inch). Player: 32 wide, 72 tall (36 crouched),
+// max step 18, max jump ~45 (crouch-jump ~54).
+
+// a single crate sitting on the floor at pos (pos = bottom center)
+fn crate(pos, size = 64, tex = "XG_CRATE") {
+    let h = size / 2
+    box([pos.x - h, pos.y - h, pos.z], [pos.x + h, pos.y + h, pos.z + size], tex: tex)
+}
+
+// pyramid of crates: rows = 3 gives 3 + 2 + 1
+fn crate_stack(pos, rows = 3, size = 64, tex = "XG_CRATE") {
+    for r in range(rows) {
+        let n = rows - r
+        for i in range(n) {
+            let x = pos.x + (i - (n - 1) / 2) * size
+            crate([x, pos.y, pos.z + r * size], size, tex)
+        }
+    }
+}
+
+// a column with square base/top blocks
+fn pillar(base, radius = 24, height = 192, tex = "XG_CONCRETE", trim = "XG_METAL") {
+    let t = 12
+    box([base.x - radius - 4, base.y - radius - 4, base.z], [base.x + radius + 4, base.y + radius + 4, base.z + t], tex: trim)
+    cylinder([base.x, base.y, base.z + t], radius, height - 2 * t, sides: 12, tex: tex)
+    box([base.x - radius - 4, base.y - radius - 4, base.z + height - t], [base.x + radius + 4, base.y + radius + 4, base.z + height], tex: trim)
+}
+
+// wall from min to max with a door hole. axis = "x": wall runs along X (thin in Y), "y": runs along Y.
+// door_at = position of the door center along the wall axis.
+fn door_wall(min, max, door_w = 64, door_h = 112, door_at = nil, axis = "x", tex = "XG_BRICK") {
+    if axis == "x" {
+        let c = door_at == nil ? (min.x + max.x) / 2 : door_at
+        box(min, [c - door_w / 2, max.y, max.z], tex: tex)
+        box([c + door_w / 2, min.y, min.z], max, tex: tex)
+        if min.z + door_h < max.z { box([c - door_w / 2, min.y, min.z + door_h], [c + door_w / 2, max.y, max.z], tex: tex) }
+    } else {
+        let c = door_at == nil ? (min.y + max.y) / 2 : door_at
+        box(min, [max.x, c - door_w / 2, max.z], tex: tex)
+        box([min.x, c + door_w / 2, min.z], max, tex: tex)
+        if min.z + door_h < max.z { box([min.x, c - door_w / 2, min.z + door_h], [max.x, c + door_w / 2, max.z], tex: tex) }
+    }
+}
+
+// wall with a window hole (sill at `sill`, window height `win_h`)
+fn window_wall(min, max, win_w = 96, win_h = 64, sill = 48, axis = "x", tex = "XG_BRICK") {
+    let z0 = min.z + sill
+    let z1 = z0 + win_h
+    if axis == "x" {
+        let c = (min.x + max.x) / 2
+        box(min, [c - win_w / 2, max.y, max.z], tex: tex)
+        box([c + win_w / 2, min.y, min.z], max, tex: tex)
+        box([c - win_w / 2, min.y, min.z], [c + win_w / 2, max.y, z0], tex: tex)
+        box([c - win_w / 2, min.y, z1], [c + win_w / 2, max.y, max.z], tex: tex)
+    } else {
+        let c = (min.y + max.y) / 2
+        box(min, [max.x, c - win_w / 2, max.z], tex: tex)
+        box([min.x, c + win_w / 2, min.z], max, tex: tex)
+        box([min.x, c - win_w / 2, min.z], [max.x, c + win_w / 2, z0], tex: tex)
+        box([min.x, c - win_w / 2, z1], [max.x, c + win_w / 2, max.z], tex: tex)
+    }
+}
+
+// railing between two points on the floor (posts + top bar)
+fn railing(a, b, height = 40, post_every = 64, tex = "XG_METAL") {
+    let d = distance([a.x, a.y, 0], [b.x, b.y, 0])
+    let n = max(1, ceil(d / post_every))
+    for i in range(n + 1) {
+        let p = lerp(a, b, i / n)
+        box([p.x - 2, p.y - 2, p.z], [p.x + 2, p.y + 2, p.z + height], tex: tex)
+    }
+    let lo = [min(a.x, b.x) - 2, min(a.y, b.y) - 2, a.z + height]
+    let hi = [max(a.x, b.x) + 2, max(a.y, b.y) + 2, a.z + height + 4]
+    box(lo, hi, tex: tex)
+}
+
+// platform on 4 legs with a ladder on the -x side
+fn tower(base, size = 128, height = 192, tex = "XG_WOOD", leg_tex = "XG_METAL") {
+    let h = size / 2
+    for sx in [-1, 1] {
+        for sy in [-1, 1] {
+            let cx = base.x + sx * (h - 8)
+            let cy = base.y + sy * (h - 8)
+            box([cx - 8, cy - 8, base.z], [cx + 8, cy + 8, base.z + height], tex: leg_tex)
+        }
+    }
+    box([base.x - h, base.y - h, base.z + height], [base.x + h, base.y + h, base.z + height + 12], tex: tex)
+    railing([base.x - h, base.y + h - 2, base.z + height + 12], [base.x + h, base.y + h - 2, base.z + height + 12])
+    railing([base.x + h - 2, base.y - h, base.z + height + 12], [base.x + h - 2, base.y + h, base.z + height + 12])
+    ladder([base.x - h - 8, base.y - 24, base.z], [base.x - h, base.y + 24, base.z + height + 12])
+}
+
+// a light fixture on the ceiling: small glowing block + light entity below it
+fn lamp(pos, brightness = 250, color = [255, 240, 210]) {
+    box([pos.x - 8, pos.y - 8, pos.z - 4], [pos.x + 8, pos.y + 8, pos.z], tex: "XG_LIGHT")
+    light([pos.x, pos.y, pos.z - 16], brightness, color)
+}
+
+// sealed room with optional lamps on a grid
+fn room(min, max, floor = "XG_CONCRETE", walls = "XG_PLASTER", ceiling = "XG_CONCRETE", lamps = 1, brightness = 220) {
+    hollow(min, max, thickness: 16, floor: floor, walls: walls, ceiling: ceiling)
+    if lamps > 0 {
+        let cx = (min.x + max.x) / 2
+        let cy = (min.y + max.y) / 2
+        if lamps == 1 { lamp([cx, cy, max.z - 16], brightness) }
+        else {
+            let sx = (max.x - min.x) / (lamps + 1)
+            for i in range(lamps) { lamp([min.x + sx * (i + 1), cy, max.z - 16], brightness) }
+        }
+    }
+}
+
+// outdoor box: ground + 4 walls + sky ceiling + sun
+fn outdoor(min, max, ground = "XG_SAND", walls = "XG_PLASTER", sun_angles = [-55, 35, 0]) {
+    hollow(min, max, thickness: 32, floor: ground, walls: walls, ceiling: "SKY")
+    sun(angles: sun_angles, brightness: 240, ambient: [60, 60, 70])
+}

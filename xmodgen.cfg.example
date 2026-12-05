@@ -1,0 +1,36 @@
+; xmod Generator configuration
+; Lines starting with ; are comments. Paths may use / or \.
+
+[paths]
+; Folder that contains the VHLT map compilers (hlcsg, hlbsp, hlvis, hlrad).
+; Download VHLT v34 (or newer), unzip it and point this at the folder with the .exe files.
+; Example: tools = C:\VHLT\bin
+tools =
+
+; Your Counter-Strike folder (for install and for finding WADs like cstrike.wad)
+; Example: cstrike = C:\Program Files (x86)\Steam\steamapps\common\Half-Life\cstrike
+cstrike =
+
+; Your Half-Life valve folder (halflife.wad, decals.wad ...)
+; Example: valve = C:\Program Files (x86)\Steam\steamapps\common\Half-Life\valve
+valve =
+
+; Extra folders to search for .wad files, separated by ;
+wad_dirs =
+
+[build]
+; fast | normal | final
+profile = normal
+; copy compiled .bsp/.mdl into the cstrike folder after building (true/false)
+install = false
+; output folder (relative to the script) - default "build"
+output = build
+; number of compiler threads (0 = auto)
+threads = 0
+
+[compilers]
+; extra command line arguments for each tool, added after the profile defaults
+hlcsg =
+hlbsp =
+hlvis =
+hlrad =

@@ -1,0 +1,160 @@
+// lib/modelkit.xgs - building blocks for models. Use inside model() { ... } after: import "modelkit"
+// Coordinates: X = forward, Y = left, Z = up. Units: 1 unit ~ 1 inch (player is 72 tall).
+
+// a box stretched between two points (arms, legs, pipes, straps...)
+fn beam(a, b, w = 2, h = 2, tex = nil) {
+    let d = b - a
+    let len = length(d)
+    let yaw = atan2(d.y, d.x)
+    let pitch = -atan2(d.z, sqrt(d.x * d.x + d.y * d.y))
+    translate(a) { rotate([0, pitch, yaw]) { box([0, -w / 2, -h / 2], [len, w / 2, h / 2], tex: tex) } }
+}
+
+// a round tube between two points
+fn rod(a, b, r = 1, segments = 8, tex = nil) {
+    let d = b - a
+    let len = length(d)
+    let yaw = atan2(d.y, d.x)
+    let pitch = -atan2(d.z, sqrt(d.x * d.x + d.y * d.y))
+    translate(a) { rotate([0, pitch, yaw]) { cylinder([0, 0, 0], r, len, axis: "x", segments: segments, tex: tex) } }
+}
+
+// ---------------------------------------------------------------- weapon parts
+fn gun_barrel(start, length, r = 0.8, tex = nil, segments = 10) {
+    tube(start, r, r * 0.55, length, axis: "x", segments: segments, tex: tex)
+}
+
+fn gun_scope(pos, length = 12, r = 1.4, tex = nil) {
+    cylinder(pos, r, length, axis: "x", segments: 12, tex: tex)
+    cylinder(pos - [1.5, 0, 0], r * 1.25, 2, axis: "x", segments: 12, tex: tex)
+    cylinder(pos + [length - 0.5, 0, 0], r * 1.25, 2, axis: "x", segments: 12, tex: tex)
+    box(pos + [length / 2 - 2, -0.6, -r - 1.5], pos + [length / 2 + 2, 0.6, -r + 0.2], tex: tex)
+}
+
+// curved-ish magazine hanging down from pos (top center)
+fn gun_mag(pos, w = 1.6, d = 3.2, h = 7, curve = 15, tex = nil) {
+    translate(pos) { rotate([0, -curve, 0]) { box([-d / 2, -w / 2, -h], [d / 2, w / 2, 0], tex: tex) } }
+}
+
+fn gun_rail(start, length, tex = nil) {
+    box(start + [0, -0.7, 0], start + [length, 0.7, 0.4], tex: tex)
+    let n = floor(length / 1.5)
+    for i in range(n) {
+        box(start + [i * 1.5 + 0.2, -0.9, 0.4], start + [i * 1.5 + 1.0, 0.9, 0.9], tex: tex)
+    }
+}
+
+// ---------------------------------------------------------------- humanoid
+// texture atlas 128x128: shirt TL, pants TR, skin BL, boots BR
+const UV_SHIRT = [0, 0, 0.5, 0.5]
+const UV_PANTS = [0.5, 0, 1, 0.5]
+const UV_SKIN  = [0.25, 0.75, 0.5, 1]     // plain skin
+const UV_FACE  = [0, 0.5, 0.25, 0.75]      // face drawing
+const UV_BOOTS = [0.5, 0.5, 1, 1]
+
+fn xg_human_texture(name = "xg_human", shirt = [60, 80, 50], pants = [50, 55, 60], skin = "skin", boots = [35, 30, 28]) {
+    texture(name, 128, 128) {
+        rect(0, 0, 64, 64, shirt);   noise(10)
+        rect(64, 0, 64, 64, pants)
+        rect(0, 64, 64, 64, skin)
+        rect(64, 64, 64, 64, boots)
+        grid(16, [0, 0, 0, 40])
+        rect(0, 64, 64, 64, skin)
+        // face in the 32x32 square at (0, 64) - only the head's front face uses it
+        rect(5, 73, 7, 4, "white"); rect(20, 73, 7, 4, "white")
+        rect(7, 74, 3, 3, [40, 30, 20]); rect(22, 74, 3, 3, [40, 30, 20])
+        rect(4, 70, 9, 1, [90, 60, 40]); rect(19, 70, 9, 1, [90, 60, 40])
+        rect(15, 78, 2, 5, [200, 150, 120])
+        rect(10, 87, 12, 2, [150, 70, 60])
+    }
+}
+
+// builds bones + boxy body. All parts are on their own bones so they animate.
+fn xg_humanoid(tex = "xg_human") {
+    bone("pelvis", pos: [0, 0, 38])
+    bone("spine", parent: "pelvis", pos: [0, 0, 5])
+    bone("chest", parent: "spine", pos: [0, 0, 11])
+    bone("neck", parent: "chest", pos: [0, 0, 13])
+    bone("head", parent: "neck", pos: [0, 0, 3])
+    for side in [["l", 1], ["r", -1]] {
+        let s = side[0]
+        let y = side[1]
+        bone(s .. "_upperarm", parent: "chest", pos: [0, 10 * y, 11])
+        bone(s .. "_forearm", parent: s .. "_upperarm", pos: [0, 0, -12])
+        bone(s .. "_hand", parent: s .. "_forearm", pos: [0, 0, -11])
+        bone(s .. "_thigh", parent: "pelvis", pos: [0, 4.5 * y, -2])
+        bone(s .. "_calf", parent: s .. "_thigh", pos: [0, 0, -17])
+        bone(s .. "_foot", parent: s .. "_calf", pos: [0, 0, -17])
+    }
+    mesh(tex: tex) {
+        bone("pelvis") { box([-4, -7, -4], [4, 7, 3], uv: UV_PANTS) }
+        bone("spine")  { box([-4, -6.5, -1], [4, 6.5, 11], uv: UV_SHIRT) }
+        bone("chest")  { box([-5, -8, 0], [5, 8, 13], uv: UV_SHIRT) }
+        bone("neck")   { box([-1.8, -1.8, 0], [1.8, 1.8, 3], uv: UV_SKIN) }
+        bone("head")   { box([-4.5, -4, 0], [4.5, 4, 10], uv: UV_SKIN, faces: {front: UV_FACE}) }
+        for s in ["l", "r"] {
+            bone(s .. "_upperarm") { box([-2, -2, -12], [2, 2, 1], uv: UV_SHIRT) }
+            bone(s .. "_forearm")  { box([-1.8, -1.8, -11], [1.8, 1.8, 0], uv: UV_SKIN) }
+            bone(s .. "_hand")     { box([-1.5, -1.2, -4], [1.5, 1.2, 0], uv: UV_SKIN) }
+            bone(s .. "_thigh")    { box([-2.8, -2.8, -17], [2.8, 2.8, 1], uv: UV_PANTS) }
+            bone(s .. "_calf")     { box([-2.4, -2.4, -17], [2.4, 2.4, 0], uv: UV_PANTS) }
+            bone(s .. "_foot")     { box([-2.5, -2.6, -3], [6, 2.6, 0], uv: UV_BOOTS) }
+        }
+    }
+}
+
+// CS-style hit groups for the humanoid bones
+fn xg_hitgroups() {
+    hitgroup("head", "head")
+    hitgroup("neck", "head")
+    hitgroup("chest", "chest")
+    hitgroup("spine", "stomach")
+    hitgroup("pelvis", "stomach")
+    for s in [["l", "left"], ["r", "right"]] {
+        hitgroup(s[0] .. "_upperarm", s[1] .. "arm")
+        hitgroup(s[0] .. "_forearm", s[1] .. "arm")
+        hitgroup(s[0] .. "_hand", s[1] .. "arm")
+        hitgroup(s[0] .. "_thigh", s[1] .. "leg")
+        hitgroup(s[0] .. "_calf", s[1] .. "leg")
+        hitgroup(s[0] .. "_foot", s[1] .. "leg")
+    }
+}
+
+// standing idle with breathing
+fn xg_idle(name = "idle", frames = 40) {
+    sequence(name, fps: 20, loop: true, activity: "ACT_IDLE") {
+        key(0, "chest", rot: [0, 0, 0])
+        key(frames / 2, "chest", rot: [0, -2, 0], ease: "smooth")
+        key(frames, "chest", rot: [0, 0, 0], ease: "smooth")
+        key(0, "l_upperarm", rot: [8, 0, 0]);  key(0, "r_upperarm", rot: [-8, 0, 0])
+        key(frames, "l_upperarm", rot: [8, 0, 0]); key(frames, "r_upperarm", rot: [-8, 0, 0])
+    }
+}
+
+// walk cycle; speed = units per second (sets linear movement)
+fn xg_walk(name = "walk", frames = 24, swing = 28, speed = 120, fps = 30) {
+    sequence(name, fps: fps, loop: true, activity: "ACT_WALK") {
+        .motion = [speed * frames / fps, 0, 0]
+        for f in range(frames + 1) {
+            let t = f / frames * 360
+            let a = sin(t) * swing
+            key(f, "l_thigh", rot: [0, -a, 0]);  key(f, "r_thigh", rot: [0, a, 0])
+            key(f, "l_calf", rot: [0, max(0, sin(t + 90)) * swing, 0])
+            key(f, "r_calf", rot: [0, max(0, sin(t - 90)) * swing, 0])
+            key(f, "l_upperarm", rot: [8, a * 0.8, 0]); key(f, "r_upperarm", rot: [-8, -a * 0.8, 0])
+            key(f, "l_forearm", rot: [0, -15, 0]); key(f, "r_forearm", rot: [0, -15, 0])
+            key(f, "pelvis", pos: [0, 0, 38 + abs(sin(t * 2)) * 1.5])
+        }
+    }
+}
+
+// fall over backwards
+fn xg_die(name = "die_backwards", frames = 20) {
+    sequence(name, fps: 25, activity: "ACT_DIEBACKWARD") {
+        key(0, "pelvis", pos: [0, 0, 38], rot: [0, 0, 0])
+        key(frames, "pelvis", pos: [-30, 0, 6], rot: [0, -88, 0], ease: "in")
+        key(0, "l_upperarm", rot: [0, 0, 0]);  key(frames, "l_upperarm", rot: [60, -100, 0], ease: "out")
+        key(0, "r_upperarm", rot: [0, 0, 0]);  key(frames, "r_upperarm", rot: [-60, -100, 0], ease: "out")
+        key(0, "l_thigh", rot: [0, 0, 0]);  key(frames, "l_thigh", rot: [0, -25, 0])
+    }
+}

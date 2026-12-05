@@ -1,0 +1,34 @@
+// x_soldier.xgs - a boxy animated soldier built from lib/modelkit.xgs
+// Shows: imports, bones, atlas UVs, skin families, hit groups, generated animations.
+import "modelkit"
+
+model("x_soldier") {
+    .eye = [0, 0, 64]
+
+    xg_human_texture("xg_human")                                       // green army
+    xg_human_texture("xg_human_desert", shirt: [170, 150, 100], pants: [150, 130, 90])
+    xg_human_texture("xg_human_urban", shirt: [70, 70, 80], pants: [40, 40, 45])
+
+    xg_humanoid("xg_human")
+    xg_hitgroups()
+
+    // a helmet as a separate body group: pev->body = 0 (helmet) or 1 (no helmet)
+    body("helmet") {
+        submodel("on") {
+            mesh(tex: "xg_human") {
+                bone("head") { hemisphere([0, 0, 8], 5.4, segments: 10, rings: 4, uv: [0.5, 0, 1, 0.5], scale: [1.05, 1, 0.8]) }
+            }
+        }
+        submodel("off") { }
+    }
+
+    // pev->skin = 1 or 2 swaps the uniform
+    skinfamily({"xg_human": "xg_human_desert"})
+    skinfamily({"xg_human": "xg_human_urban"})
+
+    attachment("head_top", bone: "head", pos: [0, 0, 112])
+
+    xg_idle("idle")
+    xg_walk("walk", frames: 24, speed: 110)
+    xg_die("die_backwards")
+}

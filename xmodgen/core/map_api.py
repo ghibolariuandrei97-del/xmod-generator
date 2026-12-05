@@ -180,7 +180,10 @@ def make_brush(c, polys, tags=None):
         except ValueError:
             continue
         tag = tags[i] if tags else None
-        f.tex = face_texture(c, f.normal, tag)
+        if isinstance(tag, tuple):
+            f.tex = tag[1]
+        else:
+            f.tex = face_texture(c, f.normal, tag)
         if align == "face":
             f.uaxis, f.vaxis = face_axes(f.normal)
         else:
@@ -361,6 +364,16 @@ def light_fn(c):
     col = c.arg(2, "color", [255, 255, 240])
     col = to_vec(col, 3, c, "color")
     return _point(c, "light", 0, {"_light": "%d %d %d %d" % (col[0], col[1], col[2], br)}, skip=("color", "brightness"))
+
+
+@api("texlight", 'texlight("TEXNAME", color: [255,230,180], brightness: 120, spacing: 96) - every face with this texture glows (lamps, screens, windows)')
+def texlight_fn(c):
+    md = _map(c).obj
+    name = c.arg(0, "texture", kind="str")
+    col = to_vec(c.opt("color", [255, 230, 180]), 3, c, "color")
+    if not hasattr(md, "texlights"):
+        md.texlights = {}
+    md.texlights[name.upper()] = (col, float(c.opt("brightness", 120)), max(16.0, float(c.opt("spacing", 96))))
 
 
 @api("spotlight", "spotlight(origin, target_angles [pitch,yaw,0], brightness: 400, cone: 30, cone2: 45, color:)")
@@ -908,7 +921,9 @@ def b_spiral(c):
         make_brush(c, polys, tags)
 
 
-@shape("terrain", "terrain(min, size, cells: [8,8], height: fn(x, y) or [[...]], base: z, cell_size:) - displacement-like ground made of triangular prisms")
+@shape("terrain", "terrain(min, size, cells: [8,8], height: fn(x, y) or [[...]], noise: 0, noise_scale: 3, seed: 1, base: z, "
+                  "cliff: \"TEX\", cliff_slope: 0.75, high: \"TEX\", high_z: z, edge: 0) - ground made of triangular prisms with "
+                  "fractal noise and slope/height texturing")
 def b_terrain(c):
     org = _v3(c, 0, "min")
     size = to_vec(c.arg(1, "size"), 2, c, "size")
@@ -919,6 +934,14 @@ def b_terrain(c):
     hf = c.opt("height")
     base = float(c.opt("base", org[2] - 64))
     dx, dy = size[0] / nx, size[1] / ny
+    noise_amp = float(c.opt("noise", 0))
+    noise_scale = int(c.opt("noise_scale", 3))
+    seed = int(c.opt("seed", 1))
+    edge = float(c.opt("edge", 0))
+    cliff = c.opt("cliff")
+    cliff_slope = float(c.opt("cliff_slope", 0.75))
+    high = c.opt("high")
+    high_z = c.opt("high_z")
     H = [[0.0] * (nx + 1) for _ in range(ny + 1)]
     for j in range(ny + 1):
         for i in range(nx + 1):
@@ -930,6 +953,13 @@ def b_terrain(c):
                 h = c.interp.call_value(hf, [i * dx, j * dy], c.node)
                 if not isinstance(h, (int, float)):
                     raise c.error("height function must return a number")
+            if noise_amp:
+                from ..img.texgen import fbm
+                fade = 1.0
+                if edge > 0:
+                    d = min(i, j, nx - i, ny - j) / float(edge)
+                    fade = max(0.0, min(1.0, d))
+                h = float(h) + max(-1.0, min(1.0, (fbm(i / float(nx), j / float(ny), noise_scale, 5, seed) - 0.52) * 5.0)) * noise_amp * fade
             H[j][i] = round(org[2] + float(h))
             if H[j][i] <= base + 1:
                 raise c.error("terrain height at cell (%d,%d) goes below base %g" % (i, j, base))
@@ -944,13 +974,68 @@ def b_terrain(c):
             for tri in ((p00, p10, p11), (p00, p11, p01)):
                 bot = [[p[0], p[1], base] for p in tri]
                 polys = [list(tri), list(reversed(bot))]
-                tags = ["top", "bottom"]
+                top = "top"
+                ux = [tri[1][k] - tri[0][k] for k in range(3)]
+                uy = [tri[2][k] - tri[0][k] for k in range(3)]
+                nrm = v_norm(v_cross(ux, uy))
+                if cliff is not None and abs(nrm[2]) < cliff_slope:
+                    top = ("tex", str(cliff))
+                elif high is not None and high_z is not None and sum(p[2] for p in tri) / 3.0 >= float(high_z):
+                    top = ("tex", str(high))
+                tags = [top, "bottom"]
                 for k in range(3):
                     a, b = tri[k], tri[(k + 1) % 3]
                     polys.append([[a[0], a[1], base], [b[0], b[1], base], b, a])
                     tags.append(None)
                 make_brush(c, polys, tags)
     return nx * ny * 2
+
+
+@shape("bevel_box", "bevel_box(min, max, bevel: 8) - box with chamfered edges and corners (one brush)")
+def b_bevel_box(c):
+    mn = _v3(c, 0, "min")
+    mx = _v3(c, 1, "max")
+    r = float(c.opt("bevel", 8))
+    r = min(r, (mx[0] - mn[0]) / 2.01, (mx[1] - mn[1]) / 2.01, (mx[2] - mn[2]) / 2.01)
+    if r <= 0:
+        raise c.error("bevel_box needs min < max and bevel > 0")
+    pts = []
+    for x in (mn[0], mx[0]):
+        for y in (mn[1], mx[1]):
+            for z in (mn[2], mx[2]):
+                sx = 1 if x == mn[0] else -1
+                sy = 1 if y == mn[1] else -1
+                sz = 1 if z == mn[2] else -1
+                pts.append([x, y + sy * r, z + sz * r])
+                pts.append([x + sx * r, y, z + sz * r])
+                pts.append([x + sx * r, y + sy * r, z])
+    pts = [[round(v, 3) for v in p] for p in pts]
+    make_brush(c, hull_polys(pts), None)
+
+
+@shape("rock", "rock(center, size: 64, seed: 1, points: 18, flat: 0.6) - irregular convex boulder (one brush)")
+def b_rock(c):
+    import random
+    ctr = _v3(c, 0, "center")
+    size = c.opt("size", 64)
+    if isinstance(size, (int, float)):
+        size = [size, size, size * float(c.opt("flat", 0.6))]
+    size = to_vec(size, 3, c, "size")
+    rnd = random.Random(int(c.opt("seed", 1)))
+    n = max(8, min(40, int(c.opt("points", 18))))
+    pts = []
+    gold = math.pi * (3 - math.sqrt(5))
+    for i in range(n):
+        z = 1 - 2 * (i + 0.5) / n
+        rr = math.sqrt(max(0.0, 1 - z * z))
+        a = gold * i + rnd.uniform(-0.3, 0.3)
+        k = rnd.uniform(0.75, 1.0)
+        p = [ctr[0] + math.cos(a) * rr * size[0] / 2 * k, ctr[1] + math.sin(a) * rr * size[1] / 2 * k, ctr[2] + z * size[2] / 2 * k]
+        pts.append([round(v) for v in p])
+    polys = hull_polys(pts)
+    if len(polys) < 4:
+        raise c.error("rock is too small")
+    make_brush(c, polys, None)
 
 
 @shape("brush", "brush([[normal, dist], ...]) or brush(points: [[x,y,z], ...]) - raw convex brush from planes or from a point cloud")

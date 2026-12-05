@@ -225,9 +225,14 @@ def _lerp(c):
     return a + (b - a) * t
 
 
-@builtin("smoothstep", "smoothstep(t) - eased 0..1")
+@builtin("smoothstep", "smoothstep(t) - eased 0..1;  smoothstep(edge0, edge1, x) - like GLSL")
 def _smooth(c):
-    t = max(0.0, min(1.0, c.arg(0, kind="num")))
+    if len(c.args) >= 3:
+        e0, e1, x = c.arg(0, kind="num"), c.arg(1, kind="num"), c.arg(2, kind="num")
+        t = 0.0 if e1 == e0 else (x - e0) / float(e1 - e0)
+    else:
+        t = c.arg(0, kind="num")
+    t = max(0.0, min(1.0, t))
     return t * t * (3 - 2 * t)
 
 

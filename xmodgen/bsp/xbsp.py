@@ -36,6 +36,12 @@ class CompileError(Exception):
     pass
 
 
+class LightBudgetError(CompileError):
+    def __init__(self, msg, luxels):
+        CompileError.__init__(self, msg)
+        self.luxels = luxels
+
+
 # ------------------------------------------------------------------ planes
 
 class PlaneSet:
@@ -1086,9 +1092,9 @@ class XBSPCompiler:
             total, len(lights.points), " + sun" if lights.sun else "", "on" if self.shadows else "off", time.time() - t0))
         self.luxels = total
         if total > LUXEL_BUDGET:
-            raise CompileError("the map needs %d lightmap pixels but GoldSrc only has room for about %d. "
+            raise LightBudgetError("the map needs %d lightmap pixels but GoldSrc only has room for about %d. "
                                "Make big surfaces use bigger texture scale (e.g. texscale: 2 on floors and outer walls), "
-                               "or make the map smaller" % (total, LUXEL_BUDGET))
+                               "or make the map smaller" % (total, LUXEL_BUDGET), total)
         elif total > LUXEL_BUDGET * 0.8:
             log("    note: %d%% of the GoldSrc lightmap budget used - use texscale: 2 on huge floors/walls to stay safe" % (total * 100 // LUXEL_BUDGET))
 
@@ -1196,9 +1202,104 @@ class XBSPCompiler:
         return len(hdr) + len(body)
 
 
-def compile_bsp(md, bsp_path, textures, wad_names, log=print, shadows=True):
-    c = XBSPCompiler(md, textures, log, shadows)
-    world_kv, ents = c.compile()
+def _face_area(f):
+    pts = f.winding or f.points
+    if not pts or len(pts) < 3:
+        return 0.0
+    ax = ay = az = 0.0
+    p0 = pts[0]
+    for i in range(1, len(pts) - 1):
+        a = [pts[i][k] - p0[k] for k in range(3)]
+        b = [pts[i + 1][k] - p0[k] for k in range(3)]
+        ax += a[1] * b[2] - a[2] * b[1]
+        ay += a[2] * b[0] - a[0] * b[2]
+        az += a[0] * b[1] - a[1] * b[0]
+    return 0.5 * (ax * ax + ay * ay + az * az) ** 0.5
+
+
+def _relax_lightmaps(md, ratio, log):
+    """Automatic lightmap budget: make the biggest surfaces use coarser lightmaps (bigger texture scale).
+    GoldSrc ties lightmap density to texture scale (1 luxel per 16 texels), so this is the only lever."""
+    faces = []
+    for b in md.all_brushes():
+        for f in b.faces:
+            t = (f.tex or "").lower()
+            if t in ("sky", "clip", "null", "aaatrigger", "origin", "hint", "skip") or t.startswith("!"):
+                continue
+            faces.append((_face_area(f) / max(1e-6, abs(f.uscale * f.vscale)), f))
+    faces.sort(key=lambda x: -x[0])
+    total = sum(a for a, f in faces) or 1.0
+    need = total * (1.0 - 1.0 / ratio)           # luxel-area we must save
+    saved = 0.0
+    n = 0
+    for a, f in faces:
+        if saved >= need:
+            break
+        f.uscale *= 2.0
+        f.vscale *= 2.0
+        saved += a * 0.75
+        n += 1
+    log("    auto lightmap budget: doubled texture scale on the %d largest surfaces" % n)
+    return n
+
+
+def expand_texlights(md, log=print):
+    """Texture lights: sprinkle point lights over every face that uses a glowing texture."""
+    tl = getattr(md, "texlights", None)
+    if not tl or getattr(md, "_texlights_done", False):
+        return 0
+    from .mapdata import Entity
+    n = 0
+    for b in md.all_brushes():
+        for f in b.faces:
+            spec = tl.get((f.tex or "").upper())
+            if not spec or not f.winding:
+                continue
+            col, br, sp = spec
+            pts = f.winding
+            nrm = f.normal
+            area = _face_area(f)
+            cnt = max(1, int(area / (sp * sp) + 0.5))
+            # sample: centroid + fan of triangle centroids, capped
+            cands = []
+            p0 = pts[0]
+            for i in range(1, len(pts) - 1):
+                a, bb = pts[i], pts[i + 1]
+                cands.append([(p0[k] + a[k] + bb[k]) / 3.0 for k in range(3)])
+            cen = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+            spots = [cen] if cnt == 1 else (cands[:cnt] if len(cands) >= cnt else cands + [cen])
+            per = br / max(1, len(spots)) ** 0.5
+            for p in spots:
+                o = [p[k] + nrm[k] * 4.0 for k in range(3)]
+                e = Entity("light", {"origin": "%g %g %g" % tuple(round(v, 1) for v in o),
+                                     "_light": "%d %d %d %d" % (col[0], col[1], col[2], per)})
+                md.entities.append(e)
+                n += 1
+    md._texlights_done = True
+    if n:
+        log("    texture lights: %d light points" % n)
+    return n
+
+
+def compile_bsp(md, bsp_path, textures, wad_names, log=print, shadows=True, auto_budget=True):
+    for b in md.all_brushes():
+        if any(f.winding is None for f in b.faces):
+            b.compute_windings()
+            b.drop_unused_faces()
+    expand_texlights(md, log)
+    for attempt in range(4):
+        c = XBSPCompiler(md, textures, log, shadows)
+        try:
+            world_kv, ents = c.compile()
+            break
+        except LightBudgetError as e:
+            if not auto_budget or attempt == 3:
+                raise
+            ratio = e.luxels / (LUXEL_BUDGET * 0.85)
+            log("    lightmaps over budget (%d luxels) - adjusting automatically and recompiling" % e.luxels)
+            if not _relax_lightmaps(md, ratio, log):
+                raise
+
     size = c.write(bsp_path, world_kv, ents, wad_names)
     if c.stats["lost"]:
         log("    removed %d hidden face pieces (inside solid)" % c.stats["lost"])
